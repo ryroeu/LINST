@@ -50,7 +50,7 @@
     <text x="40" y="212" font-size="11.5">Manifest schema, MIME type and magic header</text>
     <text x="40" y="228" font-size="11.5">Container, arch names, signing, backend choice</text>
     <text x="404" y="200" font-weight="600">Gate: spec v0 tagged</text>
-    <text x="404" y="218" font-size="11.5" fill="#59636e">A hand-built example .linst validates against it</text>
+    <text x="404" y="218" font-size="11.5" fill="#59636e">Example file opens; removal prototype passes</text>
 
     <text x="40" y="288" font-weight="600">M2 · Packer and install handler</text>
     <text x="40" y="308" font-size="11.5">linst-pack, install dialog, Flatpak backend</text>

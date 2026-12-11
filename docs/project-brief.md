@@ -24,14 +24,14 @@ Repo description: "One file, one install experience on every Linux distro: the .
 | Topic | Decision |
 |---|---|
 | File extension | `.linst` (Linux install). Checked: not in freedesktop shared-mime-info, no known conflicting use (Adobe's `.lnst` is a different spelling). |
-| File type (MIME) | `application/x-linst` for the proof of concept. The white paper treats inclusion in shared-mime-info, IANA registration (which needs a vendor-tree name such as `application/vnd.linst`) and adoption by distros as separate steps. |
+| File type (MIME) | `application/x-linst` for the proof of concept. The white paper treats inclusion in shared-mime-info, IANA registration (most likely under a vendor-tree name such as `application/vnd.linst`) and adoption by distros as separate steps. |
 | Magic header | Recommended: fixed bytes at the start of every `.linst` file, so it is recognized even if renamed |
 | Language | Python |
 | Development machine | MacBook (Apple Silicon), arm64 VMs |
 | Architecture scope | Proof of concept tests arm64 only. The design must still port cleanly to amd64 (see rules below). |
 | Test matrix | Ubuntu (GNOME), Fedora (KDE), Debian (Cinnamon) |
 | Snap strategy | Options A + C only (B and D dropped). See below. |
-| Uninstall | Removes the app and all of its data: `flatpak uninstall --delete-data` or `snap remove --purge` (no snapshot kept), then LINST's launcher and registry entry. |
+| Uninstall | Once you confirm, removes the app and all of its data: `flatpak uninstall --delete-data <ref>` (its `~/.var/app` folder and saved permissions, once no other installed version of the app uses them), or `snap remove --purge` plus `snap forget` for its saved snapshots; then LINST's launcher and registry entry. Files the app saved elsewhere, such as in `~/Documents`, are never deleted. |
 
 ### Snap strategy (A + C)
 - **C:** Flatpak on every distro except Ubuntu. On Ubuntu, a snap where one exists.

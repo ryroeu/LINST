@@ -17,7 +17,7 @@ The proof of concept is done when one `.linst` file installs, launches and unins
 3. Click Install. If the backend isn't ready (Flatpak on Debian), LINST sets it up first; the desktop asks for authorization.
 4. The app appears in `~/Applications` with its own icon. Double-clicking it starts the app.
 5. Drag the icon to the Trash. A notification asks you to confirm and says the app's settings and files will be deleted.
-6. Confirm, or empty the Trash. The backend removes the app and all of its data, and a notification reports it once the backend confirms.
+6. Confirm in LINST. The backend removes the app and all of its data, and a notification reports it once the backend confirms. Emptying the Trash without confirming leaves the removal pending.
 
 **Definition of done**
 
@@ -26,6 +26,7 @@ The proof of concept is done when one `.linst` file installs, launches and unins
 - A tampered `.linst` is refused before anything is installed.
 - Uninstalling leaves none of the app's data behind: no data folder, no snapshot, no registry entry.
 - Restoring a trashed launcher before confirming cancels the removal, and renaming a launcher never uninstalls anything.
+- Files the app saved outside its own data folders, such as a document in `~/Documents`, are never deleted.
 - No `--dangerous` and no hard-coded architecture paths anywhere in the code.
 - Spec v0, the code and the test results are in the [LINST repo](https://github.com/ryroeu/LINST).
 
@@ -49,30 +50,30 @@ The PoC builds the four components in the [project brief](project-brief.md) and 
 - Fully offline installs. The spec describes bundling the base snap and any other required snaps with their assertions, and Flatpak's sideload repositories; the PoC fetches dependencies online.
 - An update UI. Whether installed apps keep updating from Flathub and the Snap Store is tested in M0, not assumed.
 - Packaging LINST itself as `.deb` or `.rpm`. A script installs it on each VM.
-- Standardising the MIME type. The white paper treats inclusion in shared-mime-info, IANA registration (which needs a vendor-tree name such as `application/vnd.linst`) and adoption by distros as separate steps; the PoC uses `application/x-linst`.
+- Standardising the MIME type. The white paper treats inclusion in shared-mime-info, IANA registration (most likely under a vendor-tree name such as `application/vnd.linst`) and adoption by distros as separate steps; the PoC uses `application/x-linst`.
 
 ## Open decisions
 
-Ten choices are still open. Each has a recommended default, so work can start now; settle each one by the milestone shown. The first three were left open in the brief; the rest came up while planning and in a review of this plan. One choice is settled: uninstalling an app always deletes its data (see the [project brief](project-brief.md#decisions)).
+Ten choices are still open. Each has a recommended default, so work can start now; settle each one by the milestone shown. The first three were left open in the brief; the rest came up while planning and in a review of this plan. One choice is settled: uninstalling an app always deletes its data, as defined in the [project brief](project-brief.md#decisions).
 
 | Decision | Options | Recommendation | Settle by |
 | --- | --- | --- | --- |
 | AppImage as a PoC backend | In · out | Out. Reserve the backend name `appimage` in the spec. AppImage has no package manager to uninstall or update through, and few apps ship arm64 builds. | M1 |
 | Container format | zip · tar · custom | Magic header followed by an uncompressed POSIX tar. Python's standard library reads it, and the payloads (`.flatpak`, `.snap`) are already compressed. Extraction uses Python's `data` filter plus limits on archive size and file count. | M1 |
 | Manifest format | JSON · TOML · desktop-entry keyfile | JSON with a JSON Schema. The standard library reads and writes it, and nested payload lists fit badly in keyfile format. | M1 |
-| How the `.linst` is signed, and how publishers are trusted | GPG · Ed25519 · Sigstore | Ed25519 detached signature over the manifest bytes exactly as stored; the manifest holds a SHA-256 for every file in the archive, including the `.assert`, so one signature covers the file. Uses `python3-cryptography`. For the PoC, a test publisher key is pinned when LINST is set up, and the dialog calls a publisher verified only when the signature matches a pinned key. snapd still checks a snap's assertion; a rebuilt Flatpak bundle may carry no Flathub signature, so the dialog must not imply that Flathub verified it. | M1 |
+| How the `.linst` is signed, and how publishers are trusted | GPG · Ed25519 · Sigstore | The manifest is the signed object: an Ed25519 detached signature covers its bytes exactly as stored and is checked separately. The manifest holds a SHA-256 for every other file in the archive, including the `.assert`; any file it doesn't list, and any duplicate name, is rejected. Uses `python3-cryptography`. For the PoC, a test key is pinned when LINST is set up and the dialog labels it "LINST test signer" rather than showing a publisher name. Backend verification (snapd's check of the assertion, or a Flatpak bundle signature) appears on its own line; a rebuilt Flatpak bundle may carry no Flathub signature, so the dialog must not imply that Flathub verified it. | M1 |
 | What a launcher in `~/Applications` is | `.desktop` file · a LINST launcher file with its own MIME type | Decide from the M0 spike. GNOME Files opens `.desktop` files in a text editor instead of launching them ([GNOME Discourse](https://discourse.gnome.org/t/desktop-file-double-click-can-not-launch-application/32433)), so Ubuntu likely needs a LINST launcher type (working name `application/x-linst-app`) that the handler opens. | M0 |
-| What trashing a launcher does | Uninstall at once · mark for removal and confirm | Mark for removal. Act only on positive evidence: a Trash info entry whose original path matches the launcher ([Trash specification](https://specifications.freedesktop.org/trash/latest/)). A rename inside `~/Applications` only updates the registry, and anything ambiguous asks first. A notification asks for confirmation and says the app's data will be deleted; the uninstall runs on confirmation or when the Trash is emptied, and restoring the launcher cancels it. | M3 |
-| Which installs LINST may remove | Any app with a launcher · only apps LINST installed | Only apps LINST installed. The registry records the backend, the Flatpak app ID or snap name, and the install scope. Snaps are system-wide, so the confirmation warns that removing one removes it for every account on the machine. | M3 |
+| What trashing a launcher does | Uninstall at once · mark for removal and confirm | Mark for removal. Each launcher carries a unique install ID, and LINST acts only when the Trash holds that launcher: its install ID plus a Trash info entry with the matching original path ([Trash specification](https://specifications.freedesktop.org/trash/latest/)), so an older launcher trashed from the same place can't trigger it. A rename inside `~/Applications` only updates the registry, and a launcher deleted outright asks first. Only an explicit LINST confirmation deletes anything; emptying the Trash leaves the request pending, and restoring the launcher cancels it. | M3 |
+| Which installs LINST may remove | Any app with a launcher · only apps LINST installed | Only apps LINST installed; an app that was already installed before LINST isn't LINST's to remove. The registry records the backend, the Flatpak ref and installation or the snap name and revision, and the install scope, and LINST checks that the backend still holds exactly that install before removing it. Snaps are system-wide, so the confirmation warns that removing one removes it for every account on the machine. | M3 |
 | Dialog toolkit | GTK 4 via PyGObject · Qt via PySide6 · Tk | GTK 4 via PyGObject: one dialog on all three desktops, and the same library gives file monitoring, MIME lookup and notifications. | M2 |
-| Where installed apps get updates | Bundle only · Flathub and the Snap Store | Build bundles from a repository holding the exact app ref, with `--repo-url` and `--runtime-repo` pointing at Flathub ([flatpak build-bundle](https://man7.org/linux/man-pages/man1/flatpak-build-bundle.1.html)). Snap's docs say locally installed snaps don't update automatically ([Snap updates](https://snapcraft.io/docs/how-to-guides/manage-snaps/manage-updates/)), so test whether one installed with its assertion refreshes from the Store; the fallback is `snap refresh --amend`. Both are M0 tests, not assumptions. | M0 |
+| Where installed apps get updates | Bundle only · Flathub and the Snap Store | Build bundles from a repository holding the exact app ref, with `--repo-url` and `--runtime-repo` pointing at Flathub ([flatpak build-bundle](https://man7.org/linux/man-pages/man1/flatpak-build-bundle.1.html)). Snap's docs say locally installed snaps don't update automatically ([Snap updates](https://snapcraft.io/docs/how-to-guides/manage-snaps/manage-updates/)), so test whether one installed with its assertion refreshes from the Store, recording its channel and revision before and after; test the fallback, `snap refresh --amend`, separately. For Flatpak, record the update's origin and signing key. Both are M0 tests, not assumptions. | M0 |
 | Privileges | sudo · pkexec helper · snapd's own prompt | Flatpak installs per user, with no root. Root-only steps (`snap ack`, `snap install`, `snap remove --purge`, installing the `flatpak` package) go through one small pkexec helper with a polkit action that names LINST. The helper accepts only those operations and checks each target. Prompts come from the desktop session, never from the background watcher, which only records a pending request ([pkexec manual](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html)). | M2 |
 
 ## Architecture
 
 The handler and the watcher only drive Flatpak and Snap through their own commands; LINST never copies app files itself. That keeps it a UX contract over existing formats, as the brief requires.
 
-![LINST drives Flatpak and Snap; it never installs app files itself. The packer wraps existing builds into a signed .linst file; the install handler installs through a backend and adds a launcher to ~/Applications; trashing the launcher makes the watcher uninstall the app.](assets/architecture.svg)
+![LINST drives Flatpak and Snap; it never installs app files itself. The packer wraps existing builds into a signed .linst file; the install handler installs through a backend and adds a launcher to ~/Applications; trashing the launcher and confirming makes the watcher uninstall the app and its data.](assets/architecture.svg)
 
 The packer turns existing builds into one signed `.linst`. On double-click the handler installs through a backend (1) and adds a launcher (2). Trashing the launcher starts a removal request; once you confirm, the watcher uninstalls the app and its data through the same backend (3).
 
@@ -82,9 +83,15 @@ The packer turns existing builds into one signed `.linst`. On double-click the h
 
 **Privileges.** Flatpak installs go to the user installation (`--user`), so they need no password. Root-only steps run through one pkexec helper that accepts only `snap ack`, `snap install`, `snap remove --purge` and installing the `flatpak` package, and checks each target. Authorization prompts appear in the desktop session; a cancelled or failed prompt leaves the request pending or failed in the registry rather than half done.
 
-**State.** A registry at `~/.local/share/linst/registry.json` records each app LINST installed: its backend, its Flatpak app ID or snap name, its install scope, its launcher path, and any pending or failed removal. The watcher reads it to know what it may uninstall.
+**State.** A registry at `~/.local/share/linst/registry.json` records each app LINST installed: its backend, its Flatpak ref and installation or its snap name and revision, its install scope, its launcher path, a unique install ID also written into the launcher, and any pending or failed removal. The watcher reads it to know what it may uninstall.
 
-**Uninstall.** Removing an app deletes its data too: `flatpak uninstall --delete-data`, or `snap remove --purge` so snapd keeps no snapshot. LINST then deletes the launcher and the registry entry.
+**Uninstall.** Removing an app deletes its data too, once you confirm:
+
+- Flatpak: `flatpak uninstall --delete-data <ref>`, always naming the app, removes its folder in `~/.var/app` and its saved permissions ([Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html)). That folder is shared by every installed version of the app, so it's deleted only when the last one is removed, and the confirmation says so.
+- Snap: `snap remove --purge` keeps no new snapshot, and `snap forget` deletes the snap's existing saved snapshots, which the confirmation lists.
+- LINST then deletes the launcher and the registry entry.
+
+Files the app saved anywhere else, such as a document in `~/Documents` or an exported photo, are never touched, and the confirmation says so. Notifications can be dismissed and their buttons are optional ([Desktop Notifications Specification](https://specifications.freedesktop.org/notification/latest-single/)), so a pending removal is notified again at the next login and listed when LINST opens. A cancelled or failed removal leaves the app installed.
 
 **Repo layout**
 
@@ -142,11 +149,11 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 
 - [ ] Create the three arm64 VMs (Debian 13 with Cinnamon, Fedora KDE Plasma Desktop 45, Ubuntu 26.04.1 LTS), snapshot each clean install, and record each image and package versions
 - [ ] Scaffold the repo to the layout above, with pytest, ruff and GitHub Actions running the unit tests
-- [ ] Spike: build a `.flatpak` bundle from a repository holding the app's exact ref (`flatpak build-bundle` with `--repo-url` and `--runtime-repo`), install it on a clean Debian VM, and prove that a signed update then arrives from Flathub
-- [ ] Spike: `snap download` an older revision of an app, then `snap ack` and `snap install` it on a clean Ubuntu VM; record its tracking channel, whether it refreshes from the Store, and what a non-root user is asked for
+- [ ] Spike: build a `.flatpak` bundle from a repository holding the app's exact ref (`flatpak build-bundle` with `--repo-url` and `--runtime-repo`), install it on a clean Debian VM, and prove that a signed update then arrives from Flathub; record its origin and signing key
+- [ ] Spike: `snap download` an older revision of an app, then `snap ack` and `snap install` it on a clean Ubuntu VM; record its tracking channel and revision before and after, whether it refreshes from the Store, and what a non-root user is asked for; test `snap refresh --amend` separately
 - [ ] Spike: in Nemo, Dolphin and GNOME Files, put a `.desktop` file and a custom-MIME launcher file in a folder; record whether double-click launches the app and whether the app's icon shows
-- [ ] Spike: run `pkexec` from the desktop session and from a systemd user service; record which prompts appear and how a cancel or a failure behaves
-- [ ] Spike: in each file manager, move a file to the Trash and check that the watcher can match it to its Trash info entry
+- [ ] Spike: run `pkexec` from the desktop session and from a systemd user service; record which prompts appear and how a cancel or a failure behaves; then test the whole handoff from the watcher to a confirmation to the helper, including a dismissed notification
+- [ ] Spike: in each file manager, move a file to the Trash and check that the watcher can match it to its Trash info entry, including when an older file trashed from the same path is already there
 - [ ] Before installing LINST, double-click a `.linst` on each stock VM and note what happens, for the white paper
 - [ ] Pick two test apps with a Flathub aarch64 build and an arm64 Store snap
 - [ ] Record the settled decisions in the [project brief](project-brief.md)
@@ -157,14 +164,16 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [ ] Manifest JSON Schema: id, name, version, publisher, icon, payloads (backend, architecture, file, backend-specific fields) and a SHA-256 for every file in the archive
 - [ ] Architecture table: LINST names mapped to Debian and Snap (`arm64`, `amd64`) and to Flatpak (`aarch64`, `x86_64`)
 - [ ] Backend selection rule and the AppImage placeholder
-- [ ] Signing and trust: exactly which bytes are signed, pinned publisher keys for the PoC, and what the dialog shows for each signature state
-- [ ] Uninstall rules: what counts as a trashed launcher, which installs LINST may remove, and that removal deletes the app's data
+- [ ] Signing and trust: the manifest as the signed object, hashes for every other file, rejection of unlisted and duplicate entries, the PoC's "LINST test signer" label, and backend verification shown separately
+- [ ] Uninstall rules: what counts as a trashed launcher (its install ID), which installs LINST may remove, exactly what data is deleted, and what is never touched
 - [ ] shared-mime-info XML with the `*.linst` glob and a magic match on the header
 - [ ] Hand-build one example `.linst` and validate it against the schema
+- [ ] Gate: with the MIME rule installed, open the example `.linst`, with and without its extension, in Nemo, Dolphin and GNOME Files
+- [ ] Gate: before tagging v0, run a minimal end-to-end removal on Debian (Flatpak) and Ubuntu (snap), covering confirm, cancel and retry, an app installed before LINST, two user accounts, and files saved outside the app's data folder; check that every account's `~/snap/<name>` is gone
 
 ### M2 · Packer and install handler (Debian)
 
-- [ ] `container` and `manifest` modules: write, read, validate; extract tar entries with Python's `data` filter so none can land outside the target folder, with limits on archive size and file count
+- [ ] `container` and `manifest` modules: write, read, validate; extract tar entries with Python's `data` filter so none can land outside the target folder, with limits on archive size and file count, and rejection of unlisted and duplicate entries
 - [ ] `linst-pack` for Flatpak payloads, with Ed25519 signing (Snap payloads come in M4)
 - [ ] `linst-install`: verify the signature against the pinned key and every file's hash, select backend and architecture, show the GTK dialog, install
 - [ ] Flatpak backend: `flatpak install --user --bundle`, uninstall with `--delete-data`, is-installed
@@ -178,16 +187,17 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [ ] Registry at `~/.local/share/linst/registry.json`, with install scope and pending or failed removals
 - [ ] Launcher writer for `~/Applications`, in the form chosen in M0, with the app's icon
 - [ ] Watcher as a systemd user service, using a Gio file monitor on `~/Applications`
-- [ ] Treat a launcher as trashed only when a Trash info entry matches its original path; a rename only updates the registry
+- [ ] Treat a launcher as trashed only when the Trash holds a file with its install ID and a matching original path; a rename only updates the registry, and a launcher deleted outright asks first
 - [ ] Mark the app for removal and ask for confirmation in a notification that says its data will be deleted; warn when a snap is removed for every account
-- [ ] On confirmation or Empty Trash: uninstall through the recorded backend with its data, delete the launcher and registry entry, and notify once the backend confirms
+- [ ] On explicit confirmation only (emptying the Trash leaves the request pending): check that the backend still holds the recorded install, uninstall it and its data by the rules above, delete the launcher and registry entry, and notify once the backend confirms
+- [ ] Pending removals: notify again at the next login and list them when LINST opens
 - [ ] Restoring the launcher from the Trash cancels a pending removal
 - [ ] At startup: reconcile launchers, pending removals and backend state, and report mismatches instead of acting on them
 
 ### M4 · Fedora KDE and Ubuntu GNOME
 
 - [ ] Snap payloads in `linst-pack`: `snap download` gives the `.snap` and its `.assert`
-- [ ] Snap backend: `snap ack`, then `snap install`, through the pkexec helper; `snap remove --purge` to uninstall
+- [ ] Snap backend: `snap ack`, then `snap install`, through the pkexec helper; `snap remove --purge` plus `snap forget` for its saved snapshots to uninstall
 - [ ] Take the Fedora KDE VM through the demo script and fix Dolphin-specific issues
 - [ ] Take the Ubuntu GNOME VM through the demo script and fix GNOME Files-specific issues
 - [ ] Fill in the desktop checklist for all three distros
@@ -198,7 +208,7 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [ ] Prior art and why it didn't stick: LSB, Autopackage, Listaller/Limba, Zero Install
 - [ ] Why LINST is a UX contract over existing formats, not a competitor
 - [ ] Governance through freedesktop.org
-- [ ] MIME standardisation as separate steps: shared-mime-info, an IANA vendor-tree name, distro adoption
+- [ ] MIME standardisation as separate steps: shared-mime-info, IANA registration (most likely in the vendor tree), distro adoption
 - [ ] Why Snap options B and D were ruled out
 
 ## Testing plan
@@ -212,7 +222,8 @@ Testing runs in three layers: unit tests on every commit, scripted install tests
 - Architecture mapping and backend selection, with `/etc/os-release` and the machine type faked
 - Signatures: a changed payload byte, a swapped manifest and an unknown key are all refused
 - Tar safety: entries that would land outside the extraction folder, and archives over the size or file-count limits, are refused
-- Uninstall rules: a rename, a move elsewhere and a missing Trash info entry never trigger a removal
+- Uninstall rules: a rename, a move elsewhere, a missing Trash info entry and an older launcher trashed from the same path never trigger a removal
+- Archive members: files the manifest doesn't list, and duplicate names, are refused
 
 **Scripted tests** (in each VM, from a clean snapshot)
 
@@ -234,6 +245,8 @@ Testing runs in three layers: unit tests on every commit, scripted install tests
 | Trash plus confirmation removes the app and all of its data | Not run | Not run | Not run |
 | Restoring the launcher from the Trash cancels the removal | Not run | Not run | Not run |
 | Renaming a launcher does not uninstall the app | Not run | Not run | Not run |
+| Emptying the Trash without confirming leaves the removal pending | Not run | Not run | Not run |
+| Files the app saved outside its data folder remain after removal | Not run | Not run | Not run |
 | Installed app updates from Flathub or the Snap Store | Not run | Not run | Not run |
 
 ## Risks and mitigations
@@ -244,18 +257,19 @@ The biggest risks sit in desktop integration, not in the Python code, which is w
 | --- | --- | --- |
 | GNOME Files doesn't launch `.desktop` files | Launchers in `~/Applications` open as text on Ubuntu | A LINST launcher type that the handler opens; chosen in the M0 spike |
 | File managers show per-file icons differently | Launchers show a generic icon instead of the app's | Test thumbnailers and custom-icon metadata in Nemo, Dolphin and GNOME Files during M0 |
-| `flatpak build-bundle` from an installed Flathub app doesn't work cleanly | The packer can't wrap Flathub apps | M0 spike; fallback is rebuilding the app from its Flathub manifest with `flatpak-builder` |
+| A bundle built from a repository holding the app's exact ref doesn't install or update cleanly | The packer can't wrap Flathub apps | M0 spike; fallback is rebuilding the app from its Flathub manifest with `flatpak-builder` |
 | Single-file Flatpak bundles carry no dependencies ([Flatpak docs](https://docs.flatpak.org/en/latest/single-file-bundles.html)) | Installing needs the network to fetch the runtime | Set `--runtime-repo` to Flathub in every bundle; offline installs stay out of scope |
 | Root-only steps need a polkit authentication agent | No prompt appears from the background watcher, or the user cancels | Prompts come only from the desktop session; the registry keeps the request pending or failed; one narrow pkexec helper whose polkit action names LINST |
 | A test app lacks an arm64 build on Flathub or the Snap Store | Both backends can't be shown with one app | Confirm availability in M0 before writing code |
-| A launcher disappears for a reason other than the Trash (rename, move, unavailable folder) | An app and its data are deleted by mistake | Act only on a matching Trash info entry, ask when unsure, and report mismatches at startup instead of acting on them |
+| A launcher disappears for a reason other than the Trash (rename, move, unavailable folder) | An app and its data are deleted by mistake | Act only on a Trash entry carrying the launcher's install ID, and only after explicit confirmation; report mismatches at startup instead of acting on them |
+| Two installed versions of an app share one data folder | Removing one deletes the other's data | Delete the folder only when the last installed version is removed |
 | Snaps are installed for every account | Removing one from a user's folder removes it for everyone | Only remove apps LINST installed; the confirmation warns that it affects every account |
 | A snap installed with its assertion, or a rebuilt Flatpak, doesn't refresh | Installed apps go stale | M0 tests both; the fallback for the snap is `snap refresh --amend` |
 | Scope creep: AppImage, an update UI, amd64 | The PoC never finishes | Hold to the out-of-scope list; park ideas under future work in the white paper |
 
 ## Sources
 
-This plan builds on the [project brief](project-brief.md) and was revised after an adversarial review on December 11, 2026. Outside sources:
+This plan builds on the [project brief](project-brief.md) and was revised after an adversarial review and its follow-up on December 11, 2026. Outside sources:
 
 - [Debian "trixie" release information](https://www.debian.org/releases/stable/), and the [Debian Trixie wiki page](https://wiki.debian.org/DebianTrixie) for its Python 3.13
 - [Fedora KDE Plasma Desktop 45 download](https://fedoraproject.org/kde/download/), with aarch64 images
@@ -270,3 +284,6 @@ This plan builds on the [project brief](project-brief.md) and was revised after 
 - [Snap: manage updates](https://snapcraft.io/docs/how-to-guides/manage-snaps/manage-updates/)
 - [pkexec(1) manual page](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html)
 - [Ubuntu 26.04 release images](https://cdimage.ubuntu.com/ubuntu/releases/resolute/release/)
+- [Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html), for what `--delete-data` removes
+- [Snap: decommissioning](https://snapcraft.io/docs/explanation/security/decommissioning/), for what `snap remove --purge` leaves behind
+- [Desktop Notifications Specification](https://specifications.freedesktop.org/notification/latest-single/)
