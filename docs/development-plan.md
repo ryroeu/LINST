@@ -8,7 +8,7 @@ Last updated December 11, 2026
 
 ## Purpose and success criteria
 
-The proof of concept passes when one `.linst` file installs, launches and uninstalls an app the same way on Debian (Cinnamon), Fedora (KDE) and Ubuntu (GNOME), all on arm64 VMs. It is complete once every check has run on all three: a failure written up with its cause is a result for the white paper, but not a pass.
+The proof of concept passes when one `.linst` file installs, launches and uninstalls an app the same way on Debian (Cinnamon), Fedora (KDE) and Ubuntu (GNOME), all on arm64 VMs. It is complete once every applicable check has run on all three: a failure written up with its cause is a result for the white paper, but not a pass.
 
 **Demo script**, run on each VM from a clean snapshot with LINST installed by `scripts/install.sh`:
 
@@ -21,7 +21,7 @@ The proof of concept passes when one `.linst` file installs, launches and uninst
 
 **Definition of done**
 
-- Pass: the demo passes on all three VMs. Complete: every check has run on all three, and each failure is written up with its cause.
+- Pass: the demo passes on all three VMs. Complete: every applicable check has run on all three, and each failure is written up with its cause.
 - A `.linst` renamed without its extension is still recognised, through the magic header.
 - A tampered `.linst` is refused before anything is installed.
 - Uninstalling leaves none of the app's eligible data behind: no data folder (unless another installed copy of the app still uses it), no snapshot of that snap of any age, and no registry entry.
@@ -64,7 +64,7 @@ Ten choices are still open. Each has a recommended default, so work can start no
 | How the `.linst` is signed, and how publishers are trusted | GPG · Ed25519 · Sigstore | The manifest is the signed object: an Ed25519 detached signature covers its bytes exactly as stored and is checked separately. The manifest (`manifest.json`) and its signature (`manifest.json.sig`) are required files with fixed names and are left out of the hash list. The manifest holds a SHA-256 for every other file in the archive, including the `.assert`; any file it doesn't list, and any duplicate name, is rejected. Uses `python3-cryptography`. For the PoC, a test key is pinned when LINST is set up and the dialog labels it "LINST test signer" rather than showing a publisher name. Backend verification (snapd's check of the assertion, or a Flatpak bundle signature) appears on its own line; a rebuilt Flatpak bundle may carry no Flathub signature, so the dialog must not imply that Flathub verified it. | M1 |
 | What a launcher in `~/Applications` is | `.desktop` file · a LINST launcher file with its own MIME type | Decide from the M0 spike. GNOME Files opens `.desktop` files in a text editor instead of launching them ([GNOME Discourse](https://discourse.gnome.org/t/desktop-file-double-click-can-not-launch-application/32433)), so Ubuntu likely needs a LINST launcher type (working name `application/x-linst-app`) that the handler opens. | M0 |
 | What trashing a launcher does | Uninstall at once · mark for removal and confirm | Mark for removal. Each launcher carries a unique install ID, and LINST acts only when the Trash holds that launcher: its install ID plus a Trash info entry with the matching original path ([Trash specification](https://specifications.freedesktop.org/trash/latest/)), so an older launcher trashed from the same place can't trigger it. A rename inside `~/Applications` only updates the registry, and a launcher deleted outright asks first. Only an explicit LINST confirmation deletes anything; emptying the Trash leaves the request pending, and restoring the launcher cancels it. | M3 |
-| Which installs LINST may remove | Any app with a launcher · only apps LINST installed | Only apps LINST installed; an app that was already installed before LINST isn't LINST's to remove. The registry records the backend, the Flatpak ref and installation or the snap's name and Store ID, and the install scope. Before removing, LINST checks that the backend still holds that install. An update doesn't change ownership, because a Flatpak ref and a snap's Store ID stay the same across updates; if the app was removed and reinstalled outside LINST, ownership is uncertain and LINST asks instead of acting. Snaps are system-wide, so the confirmation warns that removing one removes it for every account on the machine. | M3 |
+| Which installs LINST may remove | Any app with a launcher · only apps LINST installed | Only apps LINST installed; an app that was already installed before LINST isn't LINST's to remove. The registry records the backend, the Flatpak ref and installation or the snap's name and Store ID, and the install scope. Before removing, LINST checks that the backend still holds that install. An update doesn't change ownership, because a Flatpak ref and a snap's Store ID stay the same across updates. Those identifiers also come back unchanged after an outside removal and reinstall, so LINST proves continuity from its own records of each time it saw the app installed and from the backends' history (`flatpak history`, `snap changes`). If it ever saw the app missing, or the history shows a removal after LINST's install, ownership ends. If continuity can't be proven, the removal pauses for review and nothing is deleted. Snaps are system-wide, so the confirmation warns that removing one removes it for every account on the machine. | M3 |
 | Dialog toolkit | GTK 4 via PyGObject · Qt via PySide6 · Tk | GTK 4 via PyGObject: one dialog on all three desktops, and the same library gives file monitoring, MIME lookup and notifications. | M2 |
 | Where installed apps get updates | Bundle only · Flathub and the Snap Store | Build bundles from a repository holding the exact app ref, with `--repo-url` and `--runtime-repo` pointing at Flathub ([flatpak build-bundle](https://man7.org/linux/man-pages/man1/flatpak-build-bundle.1.html)). Snap's docs say locally installed snaps don't update automatically ([Snap updates](https://snapcraft.io/docs/how-to-guides/manage-snaps/manage-updates/)), so test whether one installed with its assertion refreshes from the Store, recording its channel and revision before and after; test the fallback, `snap refresh --amend`, separately. For Flatpak, record the update's origin and signing key. Both are M0 tests, not assumptions, and updating and removing after an update are separate checks. | M0 |
 | Privileges | sudo · pkexec helper · snapd's own prompt | Flatpak installs per user, with no root. Root-only steps (`snap ack`, `snap install`, `snap remove --purge`, `snap forget <set-id> <snap>`, installing the `flatpak` package) go through one small pkexec helper with a polkit action that names LINST. The helper accepts only those operations and checks each target. Prompts come from the desktop session, never from the background watcher, which only records a pending request ([pkexec manual](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html)). | M2 |
@@ -83,15 +83,15 @@ The packer turns existing builds into one signed `.linst`. On double-click the h
 
 **Privileges.** Flatpak installs go to the user installation (`--user`), so they need no password. Root-only steps run through one pkexec helper that accepts only `snap ack`, `snap install`, `snap remove --purge`, `snap forget <set-id> <snap>` and installing the `flatpak` package, and checks each target. Authorization prompts appear in the desktop session; a cancelled or failed prompt leaves the request pending or failed in the registry rather than half done.
 
-**State.** A registry at `~/.local/share/linst/registry.json` records each app LINST installed: its backend, its Flatpak ref and installation or its snap's name and Store ID, its install scope, its launcher path, a unique install ID also written into the launcher, any pending or failed removal, and any cleanup still to finish. The watcher reads it to know what it may uninstall.
+**State.** A registry at `~/.local/share/linst/registry.json` records each app LINST installed: its backend, its Flatpak ref and installation or its snap's name and Store ID, its install scope, its launcher path, a unique install ID also written into the launcher, each time LINST has seen the app installed, any pending or failed removal, and any cleanup still to finish. The watcher reads it to know what it may uninstall.
 
 **Uninstall.** Removing an app deletes its app data too, once you confirm:
 
 - Flatpak: `flatpak uninstall --delete-data <ref>`, always naming the app, removes its folder in `~/.var/app` and its saved permissions ([Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html)). That folder is shared by every installed copy of the app, and Flatpak deletes it without checking for others ([uninstall source](https://github.com/flatpak/flatpak/blob/1.16.6/app/flatpak-builtins-uninstall.c)). So LINST first checks both the user and the system installations, and leaves out `--delete-data` while another copy of the app remains; the confirmation says so.
-- Snap: `snap remove --purge` keeps no new snapshot, and `snap forget <set-id> <snap>` deletes every saved snapshot of that snap, however old. Naming the snap keeps other apps' backups in the same snapshot set safe. Old snapshots go because most users don't know they exist; the confirmation lists them, so a power user can back them up first.
+- Snap: `snap remove --purge` keeps no new snapshot, and LINST runs `snap forget <set-id> <snap>` once for each snapshot set that holds a snapshot of that snap, so every one goes, however old. Naming the snap keeps other apps' backups in the same snapshot set safe. Old snapshots go because most users don't know they exist; the confirmation lists them, so a power user can back them up first.
 - LINST then deletes the launcher and the registry entry.
 
-Files the app saved anywhere else, such as a document in `~/Documents` or an exported photo, are never touched, and the confirmation says so. Notifications can be dismissed and their buttons are optional ([Desktop Notifications Specification](https://specifications.freedesktop.org/notification/latest-single/)), so a pending removal is notified again at the next login and listed when LINST opens. A removal cancelled before anything changes leaves the app installed. If cleanup fails after the app is already gone (Flatpak deletes data only after its uninstall finishes), LINST keeps a cleanup record, reports which data remains, and offers a retry.
+Files the app saved anywhere else, such as a document in `~/Documents` or an exported photo, are never touched, and the confirmation says so. Notifications can be dismissed and their buttons are optional ([Desktop Notifications Specification](https://specifications.freedesktop.org/notification/latest-single/)), so a pending removal is notified again at the next login and listed when LINST opens. A removal cancelled before anything changes leaves the app installed. If cleanup fails after the app is already gone (Flatpak deletes data only after its uninstall finishes), LINST keeps a cleanup record, reports which data remains, and offers a retry. Before a retry, LINST checks the targets again: a data folder that a reinstall has brought back into use is left alone, and a snapshot that wasn't in the list you confirmed needs a new confirmation.
 
 **Repo layout**
 
@@ -170,14 +170,14 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [ ] Hand-build one example `.linst` and validate it against the schema
 - [ ] Throwaway prototype for the gates: a stub handler that opens the example `.linst` and shows its manifest fields, and a command-line script that removes an app by the uninstall rules; M2 and M3 replace both
 - [ ] Gate: with the MIME rule installed, open the example `.linst`, with and without its extension, in Nemo, Dolphin and GNOME Files
-- [ ] Gate: before tagging v0, run a minimal end-to-end removal on Debian (Flatpak) and Ubuntu (snap), covering confirm, cancel and retry, an app installed before LINST, two user accounts, and files saved outside the app's data folder; check that every account's `~/snap/<name>` is gone, that a second installed copy of a Flatpak keeps its shared data, that an unrelated app's snapshot in the same set survives, that a LINST snap can still be removed after it updates, and that a cleanup failure after removal can be retried to finish
+- [ ] Gate: before tagging v0, run a minimal end-to-end removal on Debian (Flatpak) and Ubuntu (snap), covering confirm, cancel and retry, an app installed before LINST, two user accounts, and files saved outside the app's data folder; check that every account's `~/snap/<name>` is gone, that a second installed copy of a Flatpak keeps its shared data, that an unrelated app's snapshot in the same set survives, that a LINST snap can still be removed after it updates, and that a cleanup failure after removal can be retried to finish. Then stop LINST, remove and reinstall the same app outside it, and start LINST again, once with a removal pending and once with a cleanup unfinished: a normal update keeps ownership, while an unexplained reinstall pauses the old request and leaves the current app's data and snapshots alone
 
 ### M2 · Packer and install handler (Debian)
 
 - [ ] `container` and `manifest` modules: write, read, validate; extract tar entries with Python's `data` filter so none can land outside the target folder, with limits on archive size and file count, and rejection of unlisted and duplicate entries
 - [ ] `linst-pack` for Flatpak payloads, with Ed25519 signing (Snap payloads come in M4)
 - [ ] `linst-install`: verify the manifest's signature against the pinned key and every other file's hash, select backend and architecture, show the GTK dialog, install
-- [ ] Flatpak backend: `flatpak install --user --bundle`, uninstall with `--delete-data`, is-installed
+- [ ] Flatpak backend: `flatpak install --user --bundle`, uninstall (passing `--delete-data` only when no other copy of the app is installed in the user or system installation), is-installed
 - [ ] pkexec helper that accepts only its fixed operations and checks each target
 - [ ] First-run setup: install the `flatpak` package through the pkexec helper, then add Flathub to the user installation
 - [ ] `scripts/install.sh`: register the MIME type and the handler, make it the default app, install the polkit policy
@@ -192,14 +192,15 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [ ] Mark the app for removal and ask for confirmation in a notification that lists the app data and snapshots to be deleted and anything kept; warn when a snap is removed for every account
 - [ ] On explicit confirmation only (emptying the Trash leaves the request pending): check that the backend still holds the recorded install, uninstall it and its app data by the rules above, delete the launcher and registry entry, and notify once the backend confirms
 - [ ] Pending removals: notify again at the next login and list them when LINST opens
-- [ ] Cleanup records: if cleanup fails after the app is gone, report which data remains and offer a retry
+- [ ] Cleanup records: if cleanup fails after the app is gone, report which data remains and offer a retry; check the targets again before retrying
+- [ ] Ownership continuity: record each time the app is seen installed, read `flatpak history` and `snap changes`, end ownership on any outside removal, and pause for review when continuity can't be proven
 - [ ] Restoring the launcher from the Trash cancels a pending removal
 - [ ] At startup: reconcile launchers, pending removals and backend state, and report mismatches instead of acting on them
 
 ### M4 · Fedora KDE and Ubuntu GNOME
 
 - [ ] Snap payloads in `linst-pack`: `snap download` gives the `.snap` and its `.assert`
-- [ ] Snap backend: `snap ack`, then `snap install`, through the pkexec helper; `snap remove --purge` plus `snap forget <set-id> <snap>` for every saved snapshot of that snap to uninstall; ownership tracked by name and Store ID across updates
+- [ ] Snap backend: `snap ack`, then `snap install`, through the pkexec helper; `snap remove --purge` plus `snap forget <set-id> <snap>` for each snapshot set holding that snap to uninstall; ownership tracked by name and Store ID across updates
 - [ ] Take the Fedora KDE VM through the demo script and fix Dolphin-specific issues
 - [ ] Take the Ubuntu GNOME VM through the demo script and fix GNOME Files-specific issues
 - [ ] Fill in the desktop checklist for all three distros
@@ -226,13 +227,14 @@ Testing runs in three layers: unit tests on every commit, scripted install tests
 - Tar safety: entries that would land outside the extraction folder, and archives over the size or file-count limits, are refused
 - Uninstall rules: a rename, a move elsewhere, a missing Trash info entry and an older launcher trashed from the same path never trigger a removal
 - Archive members: files the manifest doesn't list, and duplicate names, are refused; the manifest and its signature must be present under their fixed names
+- Ownership: a normal update keeps ownership; an outside removal seen by LINST or in the backend history ends it; a gap that can't be accounted for pauses the removal for review
 
 **Scripted tests** (in each VM, from a clean snapshot)
 
 - `linst-install --yes app.linst`, then confirm with `flatpak list --user --app` or `snap list`
 - `gio trash ~/Applications/<launcher>`, confirm the removal in headless mode, then check that the backend no longer lists the app and that its data folder is gone. `gio trash` uses the same freedesktop Trash as the file managers.
 
-**Desktop checklist** (by hand, at the end of M2, M3 and M4). Set each cell as you test; write up every Partial or Fail in `docs/test-results/<distro>.md`.
+**Desktop checklist** (by hand, at the end of M2, M3 and M4). Set each cell as you test; write up every Partial or Fail in `docs/test-results/<distro>.md`. N/A marks a check for the backend that distro doesn't use.
 
 | Check | Debian (Cinnamon) | Fedora (KDE) | Ubuntu (GNOME) |
 | --- | --- | --- | --- |
@@ -249,11 +251,13 @@ Testing runs in three layers: unit tests on every commit, scripted install tests
 | Renaming a launcher does not uninstall the app | Not run | Not run | Not run |
 | Emptying the Trash without confirming leaves the removal pending | Not run | Not run | Not run |
 | Files the app saved outside its data folder remain after removal | Not run | Not run | Not run |
-| A second installed copy of a Flatpak keeps its shared data | Not run | Not run | Not run |
-| An unrelated app's snapshot in the same snapshot set survives | Not run | Not run | Not run |
-| A LINST snap can still be removed after it updates | Not run | Not run | Not run |
+| A second installed copy of a Flatpak keeps its shared data | Not run | Not run | N/A |
+| An unrelated app's snapshot in the same snapshot set survives | N/A | N/A | Not run |
+| A LINST Flatpak can still be removed after it updates | Not run | Not run | N/A |
+| A LINST snap can still be removed after it updates | N/A | N/A | Not run |
 | A cleanup failure after removal can be retried to finish | Not run | Not run | Not run |
 | Restoring and trashing again across a watcher restart works | Not run | Not run | Not run |
+| An outside reinstall while LINST was stopped pauses the old removal | Not run | Not run | Not run |
 | Installed app updates from Flathub or the Snap Store | Not run | Not run | Not run |
 
 ## Risks and mitigations
@@ -270,6 +274,7 @@ The biggest risks sit in desktop integration, not in the Python code, which is w
 | A test app lacks an arm64 build on Flathub or the Snap Store | Both backends can't be shown with one app | Confirm availability in M0 before writing code |
 | A launcher disappears for a reason other than the Trash (rename, move, unavailable folder) | An app and its data are deleted by mistake | Act only on a Trash entry carrying the launcher's install ID, and only after explicit confirmation; report mismatches at startup instead of acting on them |
 | Two installed copies of an app share one data folder | Removing one deletes the other's data | LINST checks the user and system installations itself, because Flatpak doesn't, and skips `--delete-data` while another copy remains |
+| An app is removed and reinstalled outside LINST | LINST deletes the data of an install it doesn't own | Prove continuity from LINST's own records and the backends' history; pause for review when it can't |
 | A snap's revision changes when it updates | LINST can no longer remove an app it installed | Track ownership by snap name and Store ID; ask when the app was reinstalled outside LINST |
 | `snap forget` without a snap name deletes every app's snapshot in a set | Other apps' backups are lost | Always name the snap |
 | Snaps are installed for every account | Removing one from a user's folder removes it for everyone | Only remove apps LINST installed; the confirmation warns that it affects every account |
@@ -278,7 +283,7 @@ The biggest risks sit in desktop integration, not in the Python code, which is w
 
 ## Sources
 
-This plan builds on the [project brief](project-brief.md) and was revised after three rounds of adversarial review on December 11, 2026. Outside sources:
+This plan builds on the [project brief](project-brief.md) and was revised after four rounds of adversarial review on December 11, 2026. Outside sources:
 
 - [Debian "trixie" release information](https://www.debian.org/releases/stable/), and the [Debian Trixie wiki page](https://wiki.debian.org/DebianTrixie) for its Python 3.13
 - [Fedora KDE Plasma Desktop 45 download](https://fedoraproject.org/kde/download/), with aarch64 images
@@ -293,7 +298,7 @@ This plan builds on the [project brief](project-brief.md) and was revised after 
 - [Snap: manage updates](https://snapcraft.io/docs/how-to-guides/manage-snaps/manage-updates/)
 - [pkexec(1) manual page](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html)
 - [Ubuntu 26.04 release images](https://cdimage.ubuntu.com/ubuntu/releases/resolute/release/)
-- [Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html), for what `--delete-data` removes
+- [Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html), for what `--delete-data` removes and for `flatpak history`
 - [Snap: decommissioning](https://snapcraft.io/docs/explanation/security/decommissioning/), for what `snap remove --purge` leaves behind
 - [Desktop Notifications Specification](https://specifications.freedesktop.org/notification/latest-single/)
 - [Flatpak 1.16.6 uninstall source](https://github.com/flatpak/flatpak/blob/1.16.6/app/flatpak-builtins-uninstall.c), for how `--delete-data` deletes by app ID

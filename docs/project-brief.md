@@ -31,7 +31,7 @@ Repo description: "One file, one install experience on every Linux distro: the .
 | Architecture scope | Proof of concept tests arm64 only. The design must still port cleanly to amd64 (see rules below). |
 | Test matrix | Ubuntu (GNOME), Fedora (KDE), Debian (Cinnamon) |
 | Snap strategy | Options A + C only (B and D dropped). See below. |
-| Uninstall | Once you confirm, removes the app and its app data: `flatpak uninstall --delete-data <ref>` (its `~/.var/app` folder and saved permissions, unless another installed copy of the app still uses them), or `snap remove --purge` plus `snap forget <set-id> <snap>` for every saved snapshot of that snap, however old; then LINST's launcher and registry entry. Old snapshots are removed because most users don't know they exist; the confirmation lists them, so a power user can back them up first. Files the app saved elsewhere, such as in `~/Documents`, are never deleted. |
+| Uninstall | Once you confirm, removes the app and its app data: `flatpak uninstall --delete-data <ref>` (its `~/.var/app` folder and saved permissions, unless another installed copy of the app still uses them), or `snap remove --purge` plus `snap forget <set-id> <snap>` for each snapshot set holding a snapshot of that snap, so every one goes, however old; then LINST's launcher and registry entry. Old snapshots are removed because most users don't know they exist; the confirmation lists them, so a power user can back them up first. Files the app saved elsewhere, such as in `~/Documents`, are never deleted. |
 
 ### Snap strategy (A + C)
 - **C:** Flatpak on every distro except Ubuntu. On Ubuntu, a snap where one exists.
