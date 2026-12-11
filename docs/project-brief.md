@@ -31,7 +31,7 @@ Repo description: "One file, one install experience on every Linux distro: the .
 | Architecture scope | Proof of concept tests arm64 only. The design must still port cleanly to amd64 (see rules below). |
 | Test matrix | Ubuntu (GNOME), Fedora (KDE), Debian (Cinnamon) |
 | Snap strategy | Options A + C only (B and D dropped). See below. |
-| Ownership | LINST owns the apps it installs. Only a deletion through LINST ends that, or `linst-unmanage <app>` run by hand for unusual cases, which leaves the app, its data and its snapshots untouched. Updates, gaps in history and LINST not running don't affect ownership, and an app removed and reinstalled some other way is still LINST's. Apps installed before LINST never become LINST's. |
+| Ownership | LINST owns only the apps it installs. Ownership ends only when the app is deleted through LINST, or when `linst-unmanage <app>` is run, which leaves the app, its data and its snapshots untouched. Installs made with other tools are never LINST's, and nothing they do changes LINST's ownership. |
 | Uninstall | Once you confirm, purges the app and all of its app data, settings, caches and saved snapshots: `flatpak uninstall --delete-data <ref>` (its `~/.var/app` folder and saved permissions, unless another installed copy of the app still uses them), or `snap remove --purge` plus `snap forget <set-id> <snap>` for each snapshot set holding a snapshot of that snap, so every one goes, however old; then, once the purge completes, LINST's launcher and registry entry. Old snapshots are removed because most users don't know they exist; the confirmation lists them, so a power user can back them up first. Files the app saved elsewhere, such as in `~/Documents`, are never deleted. |
 
 ### Snap strategy (A + C)

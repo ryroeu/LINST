@@ -19,7 +19,7 @@ The spec defines what users see and do. Existing technologies such as Flatpak, S
 
 1. A Python packer wraps one or more existing app builds in a `.linst` file alongside a manifest, icon, and signature. A single file can carry builds for multiple backends and CPU architectures.
 2. The desktop opens the install handler when the user double-clicks the file. The handler checks the signature, selects a compatible backend and build, and shows the install dialog. When the user confirms, the handler delegates installation to that backend.
-3. After a successful install, LINST adds a launchable entry to `~/Applications`. When that entry goes to the Trash, a watcher asks you to confirm, then calls the backend to remove the app and its app data. Only a deletion through LINST, or the `linst-unmanage` command, ends LINST's management of an app it installed.
+3. After a successful install, LINST adds a launchable entry to `~/Applications`. When that entry goes to the Trash, a watcher asks you to confirm, then calls the backend to remove the app and its app data. LINST manages only the apps it installs, and only a deletion through LINST, or the `linst-unmanage` command, ends that.
 
 ## Proof of concept
 
