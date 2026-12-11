@@ -1,0 +1,14 @@
+title: LINST
+theme: minima
+
+# Tabs in the site header, in this order. The tab label is each page's `title`.
+header_pages:
+  - docs/development-plan.md
+  - docs/project-brief.md
+
+# Every page shows its own top heading, so the layout adds none.
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default

@@ -41,6 +41,13 @@ The Ubuntu test will pair the Snap payload with its Store-issued assertion so th
 4. Repeat the workflow on Fedora and Ubuntu and record the results across all three desktops.
 5. Write a white paper covering the design, test results, and prior efforts such as LSB, Autopackage, Listaller, and Zero Install. Use it to prepare a proposal for freedesktop.org.
 
+## Documentation
+
+Project documentation lives in [`docs/`](docs/) and is published at [ryroeu.github.io/LINST](https://ryroeu.github.io/LINST/).
+
+- [Development plan](docs/development-plan.md): proof-of-concept milestones, open decisions, test matrix, desktop checklist and risks
+- [Project brief](docs/project-brief.md): the idea and the decisions made so far
+
 ## License
 
 LINST is released under the [MIT License](LICENSE).
