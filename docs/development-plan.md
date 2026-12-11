@@ -126,7 +126,7 @@ All three test VMs run arm64 builds of the current releases, each on a different
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Debian | 13 "trixie", current stable ([release info](https://www.debian.org/releases/stable/)) | Cinnamon | Nemo | Flatpak, set up by LINST on first run | Debian arm64 installer, Cinnamon desktop task |
 | 2 | Fedora | 45, released 3 Nov 2026 ([download](https://fedoraproject.org/kde/download/)) | KDE Plasma 6.8 | Dolphin | Flatpak | Fedora KDE Plasma Desktop 45, aarch64 live ISO |
-| 3 | Ubuntu | 26.04.1 LTS ([download](https://ubuntu.com/download/desktop)) | GNOME | GNOME Files (Nautilus) | Snap with its Store assertion | `ubuntu-26.04.1-desktop-arm64.iso` ([release images](https://cdimage.ubuntu.com/ubuntu/releases/resolute/release/)) |
+| 3 | Ubuntu | 26.10 ([release images](https://cdimage.ubuntu.com/releases/26.10/release/)) | GNOME | GNOME Files (Nautilus) | Snap with its Store assertion | `ubuntu-26.10-desktop-arm64.iso` |
 
 **Host and VMs.** Development happens on the MacBook (Apple Silicon). Any hypervisor works if it runs arm64 guests and can snapshot or clone a VM: UTM, Parallels Desktop or VMware Fusion. Every test run starts from a clean snapshot. Record each VM's exact image and package versions in `docs/test-results/<distro>.md`.
 
@@ -149,7 +149,7 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 
 ### M0 · Environment and spikes
 
-- [ ] Create the three arm64 VMs (Debian 13 with Cinnamon, Fedora KDE Plasma Desktop 45, Ubuntu 26.04.1 LTS), snapshot each clean install, and record each image and package versions
+- [ ] Create the three arm64 VMs (Debian 13 with Cinnamon, Fedora KDE Plasma Desktop 45, Ubuntu 26.10), snapshot each clean install, and record each image and package versions
 - [ ] Scaffold the repo to the layout above, with pytest, ruff and GitHub Actions running the unit tests
 - [ ] Spike: build a `.flatpak` bundle from a repository holding the app's exact ref (`flatpak build-bundle` with `--repo-url` and `--runtime-repo`), install it on a clean Debian VM, and prove that a signed update then arrives from Flathub; record its origin and signing key
 - [ ] Spike: `snap download` an older revision of an app, then `snap ack` and `snap install` it on a clean Ubuntu VM; record its tracking channel and revision before and after, whether it refreshes from the Store, and what a non-root user is asked for; test `snap refresh --amend` separately
@@ -301,7 +301,7 @@ This plan builds on the [project brief](project-brief.md) and was revised after 
 
 - [Debian "trixie" release information](https://www.debian.org/releases/stable/), and the [Debian Trixie wiki page](https://wiki.debian.org/DebianTrixie) for its Python 3.13
 - [Fedora KDE Plasma Desktop 45 download](https://fedoraproject.org/kde/download/), with aarch64 images
-- [Ubuntu Desktop download](https://ubuntu.com/download/desktop), 26.04.1 LTS with an arm64 image
+- [Ubuntu 26.10 release images](https://cdimage.ubuntu.com/releases/26.10/release/), with the arm64 desktop image
 - [GNOME Discourse: desktop file double-click can not launch application](https://discourse.gnome.org/t/desktop-file-double-click-can-not-launch-application/32433)
 - [flatpak-build-bundle(1) manual page](https://man7.org/linux/man-pages/man1/flatpak-build-bundle.1.html)
 - [Flatpak documentation: single-file bundles](https://docs.flatpak.org/en/latest/single-file-bundles.html)
@@ -311,7 +311,6 @@ This plan builds on the [project brief](project-brief.md) and was revised after 
 - [Snap: data snapshots](https://snapcraft.io/docs/how-to-guides/manage-snaps/create-data-snapshots/), for the snapshot `snap remove` keeps unless `--purge` is used
 - [Snap: manage updates](https://snapcraft.io/docs/how-to-guides/manage-snaps/manage-updates/)
 - [pkexec(1) manual page](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html)
-- [Ubuntu 26.04 release images](https://cdimage.ubuntu.com/ubuntu/releases/resolute/release/)
 - [Flatpak command reference](https://docs.flatpak.org/en/latest/flatpak-command-reference.html), for what `--delete-data` removes
 - [Snap: decommissioning](https://snapcraft.io/docs/explanation/security/decommissioning/), for what `snap remove --purge` leaves behind
 - [Desktop Notifications Specification](https://specifications.freedesktop.org/notification/latest-single/)
