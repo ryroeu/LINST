@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 384" width="760" height="384" role="img" aria-labelledby="arch-title arch-desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <title id="arch-title">LINST drives Flatpak and Snap; it never installs app files itself</title>
+  <desc id="arch-desc">The packer turns existing Flathub and Snap Store builds into a signed .linst file. The install handler verifies it, installs through a backend (1) and adds a launcher to ~/Applications (2). When the launcher is trashed, the watcher uninstalls the app through the same backend (3).</desc>
+  <defs>
+    <marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#8c959f"/>
+    </marker>
+  </defs>
+  <rect width="760" height="384" fill="#ffffff"/>
+
+  <text x="24" y="28" font-size="15" font-weight="600" fill="#1f2328">LINST drives Flatpak and Snap; it never installs app files itself</text>
+  <text x="24" y="50" font-size="11.5" fill="#59636e">Solid boxes: built in the PoC · dashed boxes: existing tools that LINST drives</text>
+
+  <g fill="none" stroke="#8c959f" stroke-width="1.25">
+    <path d="M184 120H208" marker-end="url(#arch-arrow)"/>
+    <path d="M368 120H392" marker-end="url(#arch-arrow)"/>
+    <path d="M552 120H576" marker-end="url(#arch-arrow)"/>
+    <path d="M656 156V244" marker-end="url(#arch-arrow)"/>
+    <path d="M616 156V200H472V244" marker-end="url(#arch-arrow)"/>
+    <path d="M368 280H392" marker-end="url(#arch-arrow)"/>
+    <path d="M288 316V356H656V316" marker-end="url(#arch-arrow)"/>
+  </g>
+
+  <g text-anchor="middle" fill="#1f2328">
+    <rect x="24" y="84" width="160" height="72" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25" stroke-dasharray="4 4"/>
+    <text x="104" y="108" font-weight="600">Existing builds</text>
+    <text x="104" y="124" font-size="11.5">Flathub .flatpak</text>
+    <text x="104" y="140" font-size="11.5">Store .snap + .assert</text>
+
+    <rect x="208" y="84" width="160" height="72" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25"/>
+    <text x="288" y="108" font-weight="600">Packer</text>
+    <text x="288" y="124" font-size="11.5">adds manifest + icon</text>
+    <text x="288" y="140" font-size="11.5">signs the file</text>
+
+    <rect x="392" y="84" width="160" height="72" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25"/>
+    <text x="472" y="108" font-weight="600">.linst file</text>
+    <text x="472" y="124" font-size="11.5">header + manifest</text>
+    <text x="472" y="140" font-size="11.5">signature + payloads</text>
+
+    <rect x="576" y="84" width="160" height="72" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25"/>
+    <text x="656" y="108" font-weight="600">Install handler</text>
+    <text x="656" y="124" font-size="11.5">verifies signature</text>
+    <text x="656" y="140" font-size="11.5">picks backend + arch</text>
+
+    <rect x="208" y="244" width="160" height="72" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25"/>
+    <text x="288" y="268" font-weight="600">Watcher</text>
+    <text x="288" y="284" font-size="11.5">systemd user service</text>
+    <text x="288" y="300" font-size="11.5">watches the folder</text>
+
+    <rect x="392" y="244" width="160" height="72" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25"/>
+    <text x="472" y="268" font-weight="600">~/Applications</text>
+    <text x="472" y="284" font-size="11.5">one launcher per app</text>
+    <text x="472" y="300" font-size="11.5">+ registry entry</text>
+
+    <rect x="576" y="244" width="160" height="72" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25" stroke-dasharray="4 4"/>
+    <text x="656" y="268" font-weight="600">Backends</text>
+    <text x="656" y="284" font-size="11.5">Flatpak, per user</text>
+    <text x="656" y="300" font-size="11.5">snapd via pkexec</text>
+  </g>
+
+  <g font-size="11.5" fill="#59636e">
+    <text x="664" y="204">1 install</text>
+    <text x="544" y="192" text-anchor="middle">2 add launcher</text>
+    <text x="472" y="348" text-anchor="middle">3 launcher trashed: uninstall</text>
+  </g>
+</svg>

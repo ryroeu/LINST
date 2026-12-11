@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 648" width="760" height="648" role="img" aria-labelledby="ms-title ms-desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <title id="ms-title">Each milestone ends at a gate you can demonstrate on a VM</title>
+  <desc id="ms-desc">Six milestones in order, M0 to M5, each followed by its gate: M0 environment and spikes, M1 spec v0, M2 packer and install handler, M3 ~/Applications and Trash, M4 Fedora KDE and Ubuntu GNOME, M5 white paper.</desc>
+  <defs>
+    <marker id="ms-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#8c959f"/>
+    </marker>
+  </defs>
+  <rect width="760" height="648" fill="#ffffff"/>
+
+  <text x="24" y="28" font-size="15" font-weight="600" fill="#1f2328">Each milestone ends at a gate you can demonstrate on a VM</text>
+  <text x="24" y="48" font-size="11.5" fill="#59636e">Order only, no dates yet · M0 is next</text>
+
+  <g fill="none" stroke="#8c959f" stroke-width="1.25">
+    <path d="M189 144V168" marker-end="url(#ms-arrow)"/>
+    <path d="M189 240V264" marker-end="url(#ms-arrow)"/>
+    <path d="M189 336V360" marker-end="url(#ms-arrow)"/>
+    <path d="M189 432V456" marker-end="url(#ms-arrow)"/>
+    <path d="M189 528V552" marker-end="url(#ms-arrow)"/>
+  </g>
+
+  <!-- Milestone boxes: M0 is highlighted as the next one -->
+  <rect x="24" y="72" width="330" height="72" rx="8" fill="#0969da" fill-opacity="0.12" stroke="#0969da" stroke-width="2"/>
+  <g fill="none" stroke="#8c959f" stroke-width="1.25">
+    <rect x="24" y="168" width="330" height="72" rx="8"/>
+    <rect x="24" y="264" width="330" height="72" rx="8"/>
+    <rect x="24" y="360" width="330" height="72" rx="8"/>
+    <rect x="24" y="456" width="330" height="72" rx="8"/>
+    <rect x="24" y="552" width="330" height="72" rx="8"/>
+  </g>
+
+  <!-- Gates: a short line from each box to a diamond -->
+  <g fill="none" stroke="#8c959f" stroke-width="1.25">
+    <path d="M354 108H370"/><polygon points="370,108 380,98 390,108 380,118"/>
+    <path d="M354 204H370"/><polygon points="370,204 380,194 390,204 380,214"/>
+    <path d="M354 300H370"/><polygon points="370,300 380,290 390,300 380,310"/>
+    <path d="M354 396H370"/><polygon points="370,396 380,386 390,396 380,406"/>
+    <path d="M354 492H370"/><polygon points="370,492 380,482 390,492 380,502"/>
+    <path d="M354 588H370"/><polygon points="370,588 380,578 390,588 380,598"/>
+  </g>
+
+  <g fill="#1f2328">
+    <text x="40" y="96" font-weight="600">M0 · Environment and spikes</text>
+    <text x="40" y="116" font-size="11.5">3 arm64 VMs, clean snapshots, repo scaffold</text>
+    <text x="40" y="132" font-size="11.5">Spikes: Flatpak bundle, snap ack, launchers</text>
+    <text x="404" y="104" font-weight="600">Gate: spikes answered</text>
+    <text x="404" y="122" font-size="11.5" fill="#59636e">Open decisions settled; arm64 test apps confirmed</text>
+
+    <text x="40" y="192" font-weight="600">M1 · Spec v0</text>
+    <text x="40" y="212" font-size="11.5">Manifest schema, MIME type and magic header</text>
+    <text x="40" y="228" font-size="11.5">Container, arch names, signing, backend choice</text>
+    <text x="404" y="200" font-weight="600">Gate: spec v0 tagged</text>
+    <text x="404" y="218" font-size="11.5" fill="#59636e">A hand-built example .linst validates against it</text>
+
+    <text x="40" y="288" font-weight="600">M2 · Packer and install handler</text>
+    <text x="40" y="308" font-size="11.5">linst-pack, install dialog, Flatpak backend</text>
+    <text x="40" y="324" font-size="11.5">First-run Flatpak and Flathub setup on Debian</text>
+    <text x="404" y="296" font-weight="600">Gate: double-click install on Debian</text>
+    <text x="404" y="314" font-size="11.5" fill="#59636e">Nemo opens the dialog; the app installs and runs</text>
+
+    <text x="40" y="384" font-weight="600">M3 · ~/Applications and Trash</text>
+    <text x="40" y="404" font-size="11.5">Launcher per app, registry, watcher service</text>
+    <text x="40" y="420" font-size="11.5">Trash uninstalls through the recorded backend</text>
+    <text x="404" y="392" font-weight="600">Gate: Trash uninstalls on Debian</text>
+    <text x="404" y="410" font-size="11.5" fill="#59636e">The backend no longer lists the app</text>
+
+    <text x="40" y="480" font-weight="600">M4 · Fedora KDE and Ubuntu GNOME</text>
+    <text x="40" y="500" font-size="11.5">Snap backend: snap ack + install via pkexec</text>
+    <text x="40" y="516" font-size="11.5">Dolphin and GNOME Files launcher integration</text>
+    <text x="404" y="488" font-weight="600">Gate: full demo on all three VMs</text>
+    <text x="404" y="506" font-size="11.5" fill="#59636e">Checklist filled in; every failure written up</text>
+
+    <text x="40" y="576" font-weight="600">M5 · White paper</text>
+    <text x="40" y="596" font-size="11.5">Spec, test results, prior art, governance</text>
+    <text x="40" y="612" font-size="11.5">Why Snap options B and D were ruled out</text>
+    <text x="404" y="584" font-weight="600">Gate: draft in the repo</text>
+    <text x="404" y="602" font-size="11.5" fill="#59636e">Ready for review before a freedesktop.org proposal</text>
+  </g>
+</svg>

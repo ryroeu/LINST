@@ -1,0 +1,78 @@
+---
+title: Project Brief
+---
+
+# LINST project brief: decisions so far
+
+The decisions made so far for the LINST proof of concept, as of December 11, 2026. The [development plan](development-plan.md) turns them into milestones, tasks and tests.
+
+## The idea
+
+Linux has no single, standard way to install an app. LINST proposes a cross-distro spec, in the style of freedesktop.org specs, for **one file extension and one install experience on every distro**. It is a UX contract over formats that already exist, not another packaging format: Flatpak and Snap do the actual installing underneath.
+
+User experience target (modelled on the Mac):
+
+- Download one `.linst` file and double-click it
+- One consistent install dialog on every distro
+- Every installed app appears as an icon in `~/Applications`
+- Drag the icon to the Trash to uninstall
+
+Repo description: "A proposed cross-distro standard for installing Linux apps the Mac way: one `.linst` file you double-click to install and drag to the Trash to uninstall, with existing formats like Flatpak and Snap doing the work behind the scenes. Includes the spec, a Python proof of concept tested on Debian, Fedora and Ubuntu, and the white paper."
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| File extension | `.linst` (Linux install). Checked: not in freedesktop shared-mime-info, no known conflicting use (Adobe's `.lnst` is a different spelling). |
+| File type (MIME) | `application/x-linst` for the proof of concept; propose formal registration in the white paper |
+| Magic header | Recommended: fixed bytes at the start of every `.linst` file, so it is recognized even if renamed |
+| Language | Python |
+| Development machine | MacBook (Apple Silicon), arm64 VMs |
+| Architecture scope | Proof of concept tests arm64 only. The design must still port cleanly to amd64 (see rules below). |
+| Test matrix | Ubuntu (GNOME), Fedora (KDE), Debian (Cinnamon) |
+| Snap strategy | Options A + C only (B and D dropped). See below. |
+
+### Snap strategy (A + C)
+- **C:** Flatpak on every distro except Ubuntu. On Ubuntu, a snap where one exists.
+- **A:** The Ubuntu snap is installed with its Snap Store signature: the `.linst` carries the `.snap` plus its `.assert` file; the handler runs `snap ack`, then `snap install`. No `--dangerous` anywhere. snapd then keeps it updated from the Store.
+- The packer can fetch both files automatically with `snap download <name>`.
+- For offline installs, also bundle the base snap's (e.g. `core24`) and any runtime snaps' signatures.
+- If an app has no Store-published snap, Ubuntu users get the Flatpak instead.
+
+### Portability rules (so amd64 works later)
+- Python tools run unchanged on both architectures
+- The spec defines its own architecture names and maps them: Debian and Snap say `arm64`/`amd64`, Flatpak says `aarch64`/`x86_64`
+- One `.linst` can carry payloads for several architectures (like Apple's Universal apps); the handler picks the match
+- Never hard-code architecture-specific paths (e.g. `/usr/lib/aarch64-linux-gnu`)
+- Choose test apps that have arm64 builds
+
+## Components to build
+1. **Spec:** extension, MIME type, magic header, manifest (name, icon, publisher, signature, payloads per backend and architecture), install/uninstall behaviour, Applications folder
+2. **Packer tool:** wraps an existing `.flatpak` bundle or Store snap (+ `.assert`) into a `.linst`
+3. **Install handler:** registered for `application/x-linst`; one dialog; checks the signature; picks backend and architecture
+4. **`~/Applications` + watcher:** one launcher icon per installed app; trashing it uninstalls through the right backend
+
+## Build plan (order, no dates yet)
+1. Spec v0: manifest, MIME type, architecture names
+2. Packer + install handler working on Debian (Cinnamon), arm64
+3. Applications folder: icons, Trash = uninstall
+4. Two more distros: Fedora KDE + Ubuntu GNOME, arm64
+5. White paper
+
+## Known issues to plan for
+- **Flatpak isn't preinstalled on Debian or Ubuntu**, and Flathub isn't added by default. The handler needs a first-run step that sets up Flatpak and Flathub.
+- **The Applications folder is the hardest part to make feel native:** Flatpak and Snap apps aren't single files, so the folder holds stand-in launchers kept in sync with real installs.
+- **Each desktop handles file types and the Trash differently** (Nautilus, Dolphin, Nemo), which is why the test matrix covers three desktops.
+
+## White paper must cover
+- Prior art and why it didn't stick: LSB, Autopackage, Listaller/Limba, Zero Install
+- Why LINST is different: a UX contract over existing formats, not a competitor
+- Governance through freedesktop.org (how `.desktop` files and other shared specs became universal)
+- Why Snap options B (`--dangerous` + own signing) and D (asking Canonical for Store-free signed snaps) were ruled out
+
+## Not yet decided
+- Whether AppImage is a backend in the proof of concept (it was listed in early architecture notes; the Snap/Flatpak decision didn't cover it)
+- Container format of the `.linst` file and manifest format
+- How the `.linst` file itself is signed
+
+The development plan recommends a default for each of these under [Open decisions](development-plan.md#open-decisions); they stay open until confirmed.
