@@ -15,7 +15,7 @@ User experience target (modelled on the Mac):
 - Download one `.linst` file and double-click it
 - One consistent install dialog on every distro
 - Every app LINST installs appears as an icon in `~/Applications`
-- Drag the icon to the Trash and confirm to uninstall the app and all of its data
+- Drag the icon to the Trash and confirm to uninstall the app and its app data
 
 Repo description: "One file, one install experience on every Linux distro: the .linst spec and proof of concept, built on Flatpak and Snap." The spec, the proof of concept, testing on Debian, Fedora and Ubuntu, and the white paper are all still planned.
 
@@ -31,7 +31,7 @@ Repo description: "One file, one install experience on every Linux distro: the .
 | Architecture scope | Proof of concept tests arm64 only. The design must still port cleanly to amd64 (see rules below). |
 | Test matrix | Ubuntu (GNOME), Fedora (KDE), Debian (Cinnamon) |
 | Snap strategy | Options A + C only (B and D dropped). See below. |
-| Uninstall | Once you confirm, removes the app and all of its data: `flatpak uninstall --delete-data <ref>` (its `~/.var/app` folder and saved permissions, once no other installed version of the app uses them), or `snap remove --purge` plus `snap forget` for its saved snapshots; then LINST's launcher and registry entry. Files the app saved elsewhere, such as in `~/Documents`, are never deleted. |
+| Uninstall | Once you confirm, removes the app and its app data: `flatpak uninstall --delete-data <ref>` (its `~/.var/app` folder and saved permissions, unless another installed copy of the app still uses them), or `snap remove --purge` plus `snap forget <set-id> <snap>` for every saved snapshot of that snap, however old; then LINST's launcher and registry entry. Old snapshots are removed because most users don't know they exist; the confirmation lists them, so a power user can back them up first. Files the app saved elsewhere, such as in `~/Documents`, are never deleted. |
 
 ### Snap strategy (A + C)
 - **C:** Flatpak on every distro except Ubuntu. On Ubuntu, a snap where one exists.
@@ -51,7 +51,7 @@ Repo description: "One file, one install experience on every Linux distro: the .
 1. **Spec:** extension, MIME type, magic header, manifest (name, icon, publisher, signature, payloads per backend and architecture), install/uninstall behaviour, Applications folder
 2. **Packer tool:** wraps an existing `.flatpak` bundle or Store snap (+ `.assert`) into a `.linst`
 3. **Install handler:** registered for `application/x-linst`; one dialog; checks the signature; picks backend and architecture
-4. **`~/Applications` + watcher:** one launcher icon per app LINST installs; trashing it and confirming removes the app and its data through the right backend
+4. **`~/Applications` + watcher:** one launcher icon per app LINST installs; trashing it and confirming removes the app and its app data through the right backend
 
 ## Build plan (order, no dates yet)
 1. Spec v0: manifest, MIME type, architecture names

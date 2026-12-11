@@ -13,13 +13,13 @@ The spec defines what users see and do. Existing technologies such as Flatpak, S
 | Download | One installer extension, `.linst`, with the proposed MIME type `application/x-linst`. |
 | Install | Double-click the file to open the same install dialog on each supported desktop. It shows the app icon, name, publisher, and signature status using standard metadata. |
 | Find and launch | Open the app from `~/Applications`, which contains one entry per LINST-managed app. |
-| Uninstall | Drag the app's entry from `~/Applications` to the Trash and confirm. LINST asks the backend that installed the app to remove it and all of its data. |
+| Uninstall | Drag the app's entry from `~/Applications` to the Trash and confirm. LINST asks the backend that installed the app to remove it and its app data. |
 
 ## How it would work
 
 1. A Python packer wraps one or more existing app builds in a `.linst` file alongside a manifest, icon, and signature. A single file can carry builds for multiple backends and CPU architectures.
 2. The desktop opens the install handler when the user double-clicks the file. The handler checks the signature, selects a compatible backend and build, and shows the install dialog. When the user confirms, the handler delegates installation to that backend.
-3. After a successful install, LINST adds a launchable entry to `~/Applications`. When that entry goes to the Trash, a watcher asks you to confirm, then calls the backend to remove the app and its data.
+3. After a successful install, LINST adds a launchable entry to `~/Applications`. When that entry goes to the Trash, a watcher asks you to confirm, then calls the backend to remove the app and its app data.
 
 ## Proof of concept
 
@@ -37,7 +37,7 @@ The Ubuntu test will pair the Snap payload with its Store-issued assertion so th
 
 1. Draft the v0 spec for the manifest, MIME type, app metadata, signatures, and architecture identifiers.
 2. Build the Python packer and install handler, then demonstrate double-click installation on Debian.
-3. Add `~/Applications` integration and verify that trashing the app entry and confirming removes the app and its data.
+3. Add `~/Applications` integration and verify that trashing the app entry and confirming removes the app and its app data.
 4. Repeat the workflow on Fedora and Ubuntu and record the results across all three desktops.
 5. Write a white paper covering the design, test results, and prior efforts such as LSB, Autopackage, Listaller, and Zero Install. Use it to prepare a proposal for freedesktop.org.
 
