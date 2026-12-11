@@ -272,7 +272,7 @@ Testing runs in three layers: unit tests on every commit, scripted install tests
 | LINST is stopped for a while, or the backend history has gaps | Ownership is unchanged |
 | An app is installed with another tool | LINST doesn't own it, and that install doesn't change LINST's ownership of the apps it installed |
 | You run `linst-unmanage` on a managed app | LINST closes any pending request, deletes its launcher and record, and leaves the app, its data and its snapshots untouched |
-| You confirm the deletion of a managed app | The backend removes the app, all of its app data and its snapshots; LINST checks that the purge completed, then clears the launcher and record; another app's backup in a shared snapshot set survives |
+| You confirm the deletion of a managed app | The backend removes the app, all of its app data and its snapshots; LINST checks that the purge completed, then clears the launcher and record; another app's backup in a shared snapshot set survives, and so does Flatpak data still used by another installed copy of the app |
 | Cleanup fails partway through a purge | LINST reports the incomplete purge; a retry finishes it after checking the targets again |
 
 ## Risks and mitigations

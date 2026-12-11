@@ -13,7 +13,7 @@ The spec defines what users see and do. Existing technologies such as Flatpak, S
 | Download | One installer extension, `.linst`, with the proposed MIME type `application/x-linst`. |
 | Install | Double-click the file to open the same install dialog on each supported desktop. It shows the app icon, name, publisher, and signature status using standard metadata. |
 | Find and launch | Open the app from `~/Applications`, which contains one entry per LINST-managed app. |
-| Uninstall | Drag the app's entry from `~/Applications` to the Trash and confirm. LINST purges the app and all of its app data, settings, caches and snapshots. |
+| Uninstall | Drag the app's entry from `~/Applications` to the Trash and confirm. LINST purges the app and all of its app data, settings, caches and snapshots, except data still used by another installed copy of the app. |
 
 ## How it would work
 
