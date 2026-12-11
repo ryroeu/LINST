@@ -4,7 +4,7 @@ title: Development Plan
 
 # LINST proof of concept: development plan
 
-Last updated December 11, 2026 · Ryan Roberts
+Last updated December 11, 2026
 
 ## Purpose and success criteria
 
