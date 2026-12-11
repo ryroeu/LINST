@@ -14,29 +14,30 @@ User experience target (modelled on the Mac):
 
 - Download one `.linst` file and double-click it
 - One consistent install dialog on every distro
-- Every installed app appears as an icon in `~/Applications`
-- Drag the icon to the Trash to uninstall
+- Every app LINST installs appears as an icon in `~/Applications`
+- Drag the icon to the Trash and confirm to uninstall the app and all of its data
 
-Repo description: "A proposed cross-distro standard for installing Linux apps the Mac way: one `.linst` file you double-click to install and drag to the Trash to uninstall, with existing formats like Flatpak and Snap doing the work behind the scenes. Includes the spec, a Python proof of concept tested on Debian, Fedora and Ubuntu, and the white paper."
+Repo description: "One file, one install experience on every Linux distro: the .linst spec and proof of concept, built on Flatpak and Snap." The spec, the proof of concept, testing on Debian, Fedora and Ubuntu, and the white paper are all still planned.
 
 ## Decisions
 
 | Topic | Decision |
 |---|---|
 | File extension | `.linst` (Linux install). Checked: not in freedesktop shared-mime-info, no known conflicting use (Adobe's `.lnst` is a different spelling). |
-| File type (MIME) | `application/x-linst` for the proof of concept; propose formal registration in the white paper |
+| File type (MIME) | `application/x-linst` for the proof of concept. The white paper treats inclusion in shared-mime-info, IANA registration (which needs a vendor-tree name such as `application/vnd.linst`) and adoption by distros as separate steps. |
 | Magic header | Recommended: fixed bytes at the start of every `.linst` file, so it is recognized even if renamed |
 | Language | Python |
 | Development machine | MacBook (Apple Silicon), arm64 VMs |
 | Architecture scope | Proof of concept tests arm64 only. The design must still port cleanly to amd64 (see rules below). |
 | Test matrix | Ubuntu (GNOME), Fedora (KDE), Debian (Cinnamon) |
 | Snap strategy | Options A + C only (B and D dropped). See below. |
+| Uninstall | Removes the app and all of its data: `flatpak uninstall --delete-data` or `snap remove --purge` (no snapshot kept), then LINST's launcher and registry entry. |
 
 ### Snap strategy (A + C)
 - **C:** Flatpak on every distro except Ubuntu. On Ubuntu, a snap where one exists.
-- **A:** The Ubuntu snap is installed with its Snap Store signature: the `.linst` carries the `.snap` plus its `.assert` file; the handler runs `snap ack`, then `snap install`. No `--dangerous` anywhere. snapd then keeps it updated from the Store.
+- **A:** The Ubuntu snap is installed with its Snap Store signature: the `.linst` carries the `.snap` plus its `.assert` file; the handler runs `snap ack`, then `snap install`. No `--dangerous` anywhere. Whether snapd then refreshes it from the Store is tested in M0.
 - The packer can fetch both files automatically with `snap download <name>`.
-- For offline installs, also bundle the base snap's (e.g. `core24`) and any runtime snaps' signatures.
+- For offline installs, also bundle the base snap (e.g. `core24`) and any other required snaps, each with its assertion, unless they're already installed.
 - If an app has no Store-published snap, Ubuntu users get the Flatpak instead.
 
 ### Portability rules (so amd64 works later)
@@ -50,7 +51,7 @@ Repo description: "A proposed cross-distro standard for installing Linux apps th
 1. **Spec:** extension, MIME type, magic header, manifest (name, icon, publisher, signature, payloads per backend and architecture), install/uninstall behaviour, Applications folder
 2. **Packer tool:** wraps an existing `.flatpak` bundle or Store snap (+ `.assert`) into a `.linst`
 3. **Install handler:** registered for `application/x-linst`; one dialog; checks the signature; picks backend and architecture
-4. **`~/Applications` + watcher:** one launcher icon per installed app; trashing it uninstalls through the right backend
+4. **`~/Applications` + watcher:** one launcher icon per app LINST installs; trashing it and confirming removes the app and its data through the right backend
 
 ## Build plan (order, no dates yet)
 1. Spec v0: manifest, MIME type, architecture names
@@ -63,6 +64,7 @@ Repo description: "A proposed cross-distro standard for installing Linux apps th
 - **Flatpak isn't preinstalled on Debian or Ubuntu**, and Flathub isn't added by default. The handler needs a first-run step that sets up Flatpak and Flathub.
 - **The Applications folder is the hardest part to make feel native:** Flatpak and Snap apps aren't single files, so the folder holds stand-in launchers kept in sync with real installs.
 - **Each desktop handles file types and the Trash differently** (Nautilus, Dolphin, Nemo), which is why the test matrix covers three desktops.
+- **Snaps are system-wide, while LINST installs Flatpaks per user.** Removing a snap from one user's `~/Applications` removes it for every account, so LINST only removes apps it installed, and warns first.
 
 ## White paper must cover
 - Prior art and why it didn't stick: LSB, Autopackage, Listaller/Limba, Zero Install
