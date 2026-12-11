@@ -1,2 +1,46 @@
 # LINST
-One file, one install experience on every Linux distro: the .linst spec and proof of concept, built on Flatpak and Snap.
+
+LINST (Linux Install) is a proposed cross-distro standard for installing desktop Linux apps. Double-click a `.linst` file to install an app, find it in `~/Applications`, and drag it to the Trash to uninstall it.
+
+The spec defines what users see and do. Existing technologies such as Flatpak, Snap, and AppImage would handle the app itself behind the same install and uninstall workflow.
+
+**Project status:** The specification, Python proof of concept, cross-distro testing, and white paper are planned.
+
+## The proposed user experience
+
+| Step | What the user sees |
+| --- | --- |
+| Download | One installer extension, `.linst`, with the proposed MIME type `application/x-linst`. |
+| Install | Double-click the file to open the same install dialog on each supported desktop. It shows the app icon, name, publisher, and signature status using standard metadata. |
+| Find and launch | Open the app from `~/Applications`, which contains one entry per LINST-managed app. |
+| Uninstall | Delete the app entry from `~/Applications` or drag it to the Trash. LINST asks the backend that installed the app to uninstall it. |
+
+## How it would work
+
+1. A Python packer wraps one or more existing app builds in a `.linst` file alongside a manifest, icon, and signature. A single file can carry builds for multiple backends and CPU architectures.
+2. The desktop opens the install handler when the user double-clicks the file. The handler checks the signature, selects a compatible backend and build, and shows the install dialog. When the user confirms, the handler delegates installation to that backend.
+3. After a successful install, LINST adds a launchable entry to `~/Applications`. A watcher detects removal of that entry and calls the backend to uninstall the app.
+
+## Proof of concept
+
+The Python proof of concept will start on Debian, then test the same workflow on Fedora and Ubuntu. Testing is planned on `arm64` virtual machines running on Apple silicon. The file format is intended to support `amd64` builds as well.
+
+| Distro | Desktop | Planned backend |
+| --- | --- | --- |
+| Debian | Cinnamon | Flatpak |
+| Fedora | KDE Plasma | Flatpak |
+| Ubuntu | GNOME | Snap with its Snap Store assertion |
+
+The Ubuntu test will pair the Snap payload with its Store-issued assertion so the backend can validate it. AppImage is a candidate backend within the proposed spec.
+
+## Roadmap
+
+1. Draft the v0 spec for the manifest, MIME type, app metadata, signatures, and architecture identifiers.
+2. Build the Python packer and install handler, then demonstrate double-click installation on Debian.
+3. Add `~/Applications` integration and verify that deleting or trashing the app entry triggers uninstall.
+4. Repeat the workflow on Fedora and Ubuntu and record the results across all three desktops.
+5. Write a white paper covering the design, test results, and prior efforts such as LSB, Autopackage, Listaller, and Zero Install. Use it to prepare a proposal for freedesktop.org.
+
+## License
+
+LINST is released under the [MIT License](LICENSE).
