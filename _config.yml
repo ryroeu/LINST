@@ -3,6 +3,7 @@ theme: minima
 
 # Tabs in the site header, in this order. The tab label is each page's `title`.
 header_pages:
+  - docs/getting-started.md
   - docs/development-plan.md
   - docs/project-brief.md
 

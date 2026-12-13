@@ -4,7 +4,7 @@ title: Project Brief
 
 # LINST project brief: decisions so far
 
-The decisions made so far for the LINST proof of concept, as of December 11, 2026. The [development plan](development-plan.md) turns them into milestones, tasks and tests.
+The decisions made so far for the LINST proof of concept, as of December 13, 2026. The [development plan](development-plan.md) turns them into milestones, tasks and tests.
 
 ## The idea
 
@@ -31,14 +31,15 @@ Repo description: "One file, one install experience on every Linux distro: the .
 | Architecture scope | Proof of concept tests arm64 only. The design must still port cleanly to amd64 (see rules below). |
 | Test matrix | Ubuntu (GNOME), Fedora (KDE), Debian (Cinnamon) |
 | Snap strategy | Options A + C only (B and D dropped). See below. |
+| Shared dependencies | LINST never bundles Flatpak runtimes, Snap bases or other backend-managed dependencies for offline installation. The backend reuses installed dependencies or obtains missing ones from its repositories. Maintainers publish security fixes through those channels. |
 | Ownership | LINST owns only the apps it installs. Ownership ends only when the app is deleted through LINST, or when `linst-unmanage <app>` is run, which leaves the app, its data and its snapshots untouched. Installs made with other tools are never LINST's, and nothing they do changes LINST's ownership. |
 | Uninstall | Once you confirm, purges the app and all of its app data, settings, caches and saved snapshots: `flatpak uninstall --delete-data <ref>` (its `~/.var/app` folder and saved permissions, unless another installed copy of the app still uses them), or `snap remove --purge` plus `snap forget <set-id> <snap>` for each snapshot set holding a snapshot of that snap, so every one goes, however old; then, once the purge completes, LINST's launcher and registry entry. Old snapshots are removed because most users don't know they exist; the confirmation lists them, so a power user can back them up first. Files the app saved elsewhere, such as in `~/Documents`, are never deleted. |
 
 ### Snap strategy (A + C)
 - **C:** Flatpak on every distro except Ubuntu. On Ubuntu, a snap where one exists.
-- **A:** The Ubuntu snap is installed with its Snap Store signature: the `.linst` carries the `.snap` plus its `.assert` file; the handler runs `snap ack`, then `snap install`. No `--dangerous` anywhere. Whether snapd then refreshes it from the Store is tested in M0.
+- **A** · The `.linst` carries the `.snap` and its Store `.assert` file. The handler runs `snap ack`, then `snap install`, without `--dangerous`. Leave subsequent updates to snapd. In the [Ubuntu M0 trials](test-results/ubuntu.md), GIMP refreshed from revision 553 to 564 automatically and on manual request. Neither path required `--amend`.
 - The packer can fetch both files automatically with `snap download <name>`.
-- For offline installs, also bundle the base snap (e.g. `core24`) and any other required snaps, each with its assertion, unless they're already installed.
+- The packer includes the app snap and its Store assertion. Snapd resolves the declared base and any other required snaps.
 - If an app has no Store-published snap, Ubuntu users get the Flatpak instead.
 
 ### Portability rules (so amd64 works later)

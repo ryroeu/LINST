@@ -4,7 +4,7 @@ title: Development Plan
 
 # LINST proof of concept: development plan
 
-Last updated December 11, 2026
+Last updated December 13, 2026
 
 ## Purpose and success criteria
 
@@ -32,7 +32,9 @@ The proof of concept passes when one `.linst` file installs, launches and uninst
 
 ## Scope
 
-The PoC builds the four components in the [project brief](project-brief.md) and tests them on arm64 only. Everything else is designed for in the spec but not built or tested.
+The PoC builds the four components in the [project brief](project-brief.md) and tests them on arm64 only.
+
+**Dependency policy.** The specification and the proof of concept exclude bundled copies of backend-managed dependencies. Flatpak and snapd resolve dependencies and obtain missing ones through their repositories. This keeps security updates in the maintainers' existing distribution channels.
 
 **In scope**
 
@@ -47,7 +49,7 @@ The PoC builds the four components in the [project brief](project-brief.md) and 
 - amd64 testing. The portability rules in the brief still apply to every line of code.
 - AppImage as a backend, pending the decision below
 - Snap options B and D: `--dangerous`, self-signed snaps, Store-free signing from Canonical
-- Fully offline installs. The spec describes bundling the base snap and any other required snaps with their assertions, and Flatpak's sideload repositories; the PoC fetches dependencies online.
+- Guaranteed offline installation. If the backend cannot obtain a missing dependency, LINST reports the failure and offers a retry.
 - An update UI. Whether installed apps keep updating from Flathub and the Snap Store is tested in M0, not assumed.
 - Packaging LINST itself as `.deb` or `.rpm`. A script installs it on each VM.
 - Standardising the MIME type. The white paper treats inclusion in shared-mime-info, IANA registration (most likely under a vendor-tree name such as `application/vnd.linst`) and adoption by distros as separate steps; the PoC uses `application/x-linst`.
@@ -66,7 +68,7 @@ Nine choices are still open. Each has a recommended default, so work can start n
 | What trashing a launcher does | Uninstall at once · mark for removal and confirm | Mark for removal. Each launcher carries a unique install ID, and LINST acts only when the Trash holds that launcher: its install ID plus a Trash info entry with the matching original path ([Trash specification](https://specifications.freedesktop.org/trash/latest/)), so an older launcher trashed from the same place can't trigger it. A rename inside `~/Applications` only updates the registry, and a launcher deleted outright asks first. Only an explicit LINST confirmation deletes anything; emptying the Trash leaves the request pending, and restoring the launcher cancels it. | M3 |
 | Which installs LINST may remove | Any app with a launcher · only apps LINST installed | Only apps LINST installed; an app that was already installed before LINST isn't LINST's to remove. The registry records the backend, the Flatpak ref and installation or the snap's name and Store ID, and the install scope. Those identifiers stay the same across updates. **Decided:** LINST owns only the apps it installs. Ownership ends only when the app is deleted through LINST, or when you run `linst-unmanage <app>`. Installs made with other tools are never LINST's, and nothing they do changes LINST's ownership. Snaps are system-wide, so the confirmation warns that removing one removes it for every account on the machine. | Decided |
 | Dialog toolkit | GTK 4 via PyGObject · Qt via PySide6 · Tk | GTK 4 via PyGObject: one dialog on all three desktops, and the same library gives file monitoring, MIME lookup and notifications. | M2 |
-| Where installed apps get updates | Bundle only · Flathub and the Snap Store | Build bundles from a repository holding the exact app ref, with `--repo-url` and `--runtime-repo` pointing at Flathub ([flatpak build-bundle](https://man7.org/linux/man-pages/man1/flatpak-build-bundle.1.html)). Snap's docs say locally installed snaps don't update automatically ([Snap updates](https://snapcraft.io/docs/how-to-guides/manage-snaps/manage-updates/)), so test whether one installed with its assertion refreshes from the Store, recording its channel and revision before and after; test the fallback, `snap refresh --amend`, separately. For Flatpak, record the update's origin and signing key. Both are M0 tests, not assumptions, and updating and removing after an update are separate checks. | M0 |
+| Where installed apps get updates | Bundle only · Flathub and the Snap Store | [Debian](test-results/debian.md) verified a user-requested signed Flathub update after a local bundle install. On [Ubuntu](test-results/ubuntu.md), automatic, manual and amend trials all updated Store-asserted GIMP from 553 to 564. Leave updates to the backend. Removal after an update remains a separate check. | M0 |
 | Privileges | sudo · pkexec helper · snapd's own prompt | Flatpak installs per user, with no root. Root-only steps (`snap ack`, `snap install`, `snap remove --purge`, `snap forget <set-id> <snap>`, installing the `flatpak` package) go through one small pkexec helper with a polkit action that names LINST. The helper accepts only those operations and checks each target. Prompts come from the desktop session, never from the background watcher, which only records a pending request ([pkexec manual](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html)). | M2 |
 
 ## Architecture
@@ -137,7 +139,7 @@ All three test VMs run arm64 builds of the current releases, each on a different
 
 **Working loop.** Edit on the Mac and run the pure-Python unit tests there. Pull the repo into each VM over git to run the handler and the desktop tests.
 
-**Test apps.** Pick two apps that have both a Flathub aarch64 build and an arm64 snap in the Snap Store, and check this in M0 before writing any code. Candidates to check: VLC, GIMP, Inkscape.
+**Test apps.** Use GIMP for the primary demonstration and Inkscape for the second app. The [Ubuntu candidate checks](test-results/ubuntu.md) found stable Flathub aarch64 refs and downloaded arm64 snaps with Store assertion files for both. VLC remains a possible Flatpak fallback test.
 
 ## Milestones
 
@@ -151,13 +153,43 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 
 - [ ] Create the three arm64 VMs (Debian 13 with Cinnamon, Fedora KDE Plasma Desktop 45, Ubuntu 26.10), snapshot each clean install, and record each image and package versions
 - [ ] Scaffold the repo to the layout above, with pytest, ruff and GitHub Actions running the unit tests
-- [ ] Spike: build a `.flatpak` bundle from a repository holding the app's exact ref (`flatpak build-bundle` with `--repo-url` and `--runtime-repo`), install it on a clean Debian VM, and prove that a signed update then arrives from Flathub; record its origin and signing key
-- [ ] Spike: `snap download` an older revision of an app, then `snap ack` and `snap install` it on a clean Ubuntu VM; record its tracking channel and revision before and after, whether it refreshes from the Store, and what a non-root user is asked for; test `snap refresh --amend` separately
-- [ ] Spike: in Nemo, Dolphin and GNOME Files, put a `.desktop` file and a custom-MIME launcher file in a folder; record whether double-click launches the app and whether the app's icon shows
-- [ ] Spike: run `pkexec` from the desktop session and from a systemd user service; record which prompts appear and how a cancel or a failure behaves; then test the whole handoff from the watcher to a confirmation to the helper, including a dismissed notification
-- [ ] Spike: in each file manager, move a file to the Trash and check that the watcher can match it to its Trash info entry, including when an older file trashed from the same path is already there
+- [x] Build the exact GIMP ref on [Fedora](test-results/fedora.md) with `flatpak build-bundle`, `--repo-url` and `--runtime-repo`. Install the bundle on Debian and [verify the signed Flathub update, origin and signing key](test-results/debian.md).
+- [x] [Repeat the install](test-results/debian.md) from Debian's clean `10-ready` snapshot without a pre-existing user remote.
+- [x] [Verify the signed Flathub update](test-results/debian.md) again on that clean installation.
+- [x] [Download and install an older Store-asserted snap on Ubuntu](test-results/ubuntu.md). Record the authorization prompts, Store ID, installed revision and tracking display.
+- [x] [Verify automatic refresh on Ubuntu](test-results/ubuntu.md). GIMP advanced from 553 to 564 with the same Store ID and tracking display.
+- [x] [Verify manual refresh](test-results/ubuntu.md) from `20-asserted` and compare it with the automatic refresh.
+- [x] [Compare `snap refresh --amend`](test-results/ubuntu.md) with the other trials from `20-asserted`. Revision 564 became active with the original Store ID.
+- [x] [Compare launcher formats in Nemo](test-results/debian.md). Both showed the calculator icon and opened the test folder without prompts.
+- [x] [Compare launcher formats in Dolphin](test-results/fedora.md). The desktop entry prompted for a choice. The custom launcher opened directly.
+- [x] [Compare launcher formats in GNOME Files](test-results/ubuntu.md). Both files opened in the editor initially. The custom launcher showed the calculator icon and opened the target on retry after a direct GIO launch.
+- [ ] Repeat the Ubuntu first-click test from a clean snapshot with a timed delay and no intervening `gio open`. Record when the icon appears and which application opens.
+- [x] [Verify distinct per-file icons in GNOME Files](test-results/ubuntu.md). Both custom SVGs appeared alongside the default calculator icon for the same file type.
+- [x] [Compare per-file icons in Dolphin](test-results/fedora.md). GIO stored both custom icons. All three files showed the calculator even after refresh.
+- [x] [Verify distinct per-file icons in Nemo](test-results/debian.md). Both SVGs appeared alongside the default calculator icon.
+- [x] [Verify distinct icons on local desktop links in Dolphin](test-results/fedora.md). Both SVGs and the control icon appeared correctly.
+- [x] [Verify that Dolphin follows the local folder links](test-results/fedora.md). Circle and Diamond each opened their intended folder directly.
+- [x] [Test application launch through a Dolphin link](test-results/fedora.md). Direct launch failed. Dolphin tried to open the target as a folder and the handler log had no entry at check time.
+- [x] [Test Open as File separately](test-results/fedora.md). The handler received the target and KWrite displayed the matching test document after this extra action.
+- [x] [Open the target file directly in Dolphin](test-results/fedora.md). KWrite displayed the test document without a prompt and the handler recorded a second entry.
+- [x] [Compare icons by file type in Dolphin](test-results/fedora.md). Dolphin displayed distinct icons and GIO reported one default handler for both types.
+- [x] [Test both files through the shared handler](test-results/fedora.md). Both opened KWrite and produced distinct Circle and Diamond log entries.
+- [x] [Check the default rename in Dolphin](test-results/fedora.md). Only `Circle` was selected. Renaming it to `Orbit` preserved the compound suffix and blue icon without a prompt.
+- [x] [Verify the marker and MIME type after rename](test-results/fedora.md). Orbit retained the Circle marker, blue file type and icon name.
+- [x] [Open the renamed Fedora probe](test-results/fedora.md) using a temporary handler. Orbit opened the Circle document and the script restored the original handler.
+- [x] [Rename the file after the temporary handler records its identity](test-results/fedora.md). Circle opened the matching document and the script restored the original handler.
+- [ ] Evaluate registration cleanup and the cost of one type per app before selecting a format.
+- [x] [Compare Fedora cancellation trials](test-results/fedora.md). Both the desktop terminal and the transient systemd user service displayed a KDE prompt and returned 127.
+- [x] [Verify Fedora desktop approval](test-results/fedora.md). The ID check printed `0` and returned exit status 0.
+- [x] [Verify Fedora user service approval](test-results/fedora.md). KDE requested a password again. The service printed UID 0 and exited successfully.
+- [ ] Run both cancellation and approval trials on Debian and Ubuntu. Record cached approvals and failures separately.
+- [ ] Test the handoff from the watcher to confirmation and the helper, including notification dismissal.
+- [x] [Verify same-path Trash matching, restoration and renaming in Nemo](test-results/debian.md) with the test script.
+- [x] [Verify same-path Trash matching, restoration and renaming in Dolphin](test-results/fedora.md) with the test script.
+- [x] [Verify same-path Trash matching, restoration and renaming in GNOME Files](test-results/ubuntu.md) with the test script.
+- [ ] Test the watcher on all three desktops. Verify that restoration cancels a pending removal and that renaming the current launcher with an old Trash entry present triggers no new removal request.
 - [ ] Before installing LINST, double-click a `.linst` on each stock VM and note what happens, for the white paper
-- [ ] Pick two test apps with a Flathub aarch64 build and an arm64 Store snap
+- [x] Pick two test apps with a Flathub aarch64 build and an arm64 Store snap — [GIMP and Inkscape](test-results/ubuntu.md)
 - [ ] Record the settled decisions in the [project brief](project-brief.md)
 
 ### M1 · Spec v0
@@ -166,6 +198,7 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [ ] Manifest JSON Schema: id, name, version, publisher, icon, payloads (backend, architecture, file, backend-specific fields) and a SHA-256 for every file except the manifest and its signature, which have fixed names
 - [ ] Architecture table: LINST names mapped to Debian and Snap (`arm64`, `amd64`) and to Flatpak (`aarch64`, `x86_64`)
 - [ ] Backend selection rule and the AppImage placeholder
+- [ ] Limit package payloads to app builds and their verification files. Exclude separate runtime bundles, base snaps and offline dependency repositories.
 - [ ] Signing and trust: the manifest as the signed object, with it and its signature under fixed names and outside the hash list, hashes for every other file, rejection of unlisted and duplicate entries, the PoC's "LINST test signer" label, and backend verification shown separately
 - [ ] Uninstall rules: what counts as a trashed launcher (its install ID), which installs LINST may remove, exactly what data is deleted, and what is never touched
 - [ ] shared-mime-info XML with the `*.linst` glob and a magic match on the header
@@ -284,7 +317,7 @@ The biggest risks sit in desktop integration, not in the Python code, which is w
 | GNOME Files doesn't launch `.desktop` files | Launchers in `~/Applications` open as text on Ubuntu | A LINST launcher type that the handler opens; chosen in the M0 spike |
 | File managers show per-file icons differently | Launchers show a generic icon instead of the app's | Test thumbnailers and custom-icon metadata in Nemo, Dolphin and GNOME Files during M0 |
 | A bundle built from a repository holding the app's exact ref doesn't install or update cleanly | The packer can't wrap Flathub apps | M0 spike; fallback is rebuilding the app from its Flathub manifest with `flatpak-builder` |
-| Single-file Flatpak bundles carry no dependencies ([Flatpak docs](https://docs.flatpak.org/en/latest/single-file-bundles.html)) | Installing needs the network to fetch the runtime | Set `--runtime-repo` to Flathub in every bundle; offline installs stay out of scope |
+| A required runtime or base is missing | The backend may need network access | Point [Flatpak](https://docs.flatpak.org/en/latest/single-file-bundles.html) to Flathub with `--runtime-repo` and let snapd resolve bases. Test a failed download followed by a retry. |
 | Root-only steps need a polkit authentication agent | No prompt appears from the background watcher, or the user cancels | Prompts come only from the desktop session; the registry keeps the request pending or failed; one narrow pkexec helper whose polkit action names LINST |
 | A test app lacks an arm64 build on Flathub or the Snap Store | Both backends can't be shown with one app | Confirm availability in M0 before writing code |
 | A launcher disappears for a reason other than the Trash (rename, move, unavailable folder) | An app and its data are deleted by mistake | Act only on a Trash entry carrying the launcher's install ID, and only after explicit confirmation; report mismatches at startup instead of acting on them |
@@ -292,7 +325,7 @@ The biggest risks sit in desktop integration, not in the Python code, which is w
 | A snap's revision changes when it updates | LINST can no longer remove an app it installed | Track ownership by snap name and Store ID |
 | `snap forget` without a snap name deletes every app's snapshot in a set | Other apps' backups are lost | Always name the snap |
 | Snaps are installed for every account | Removing one from a user's folder removes it for everyone | Only remove apps LINST installed; the confirmation warns that it affects every account |
-| A snap installed with its assertion, or a rebuilt Flatpak, doesn't refresh | Installed apps go stale | M0 tests both; the fallback for the snap is `snap refresh --amend` |
+| An app or backend version behaves differently from the tested GIMP builds | Installed apps go stale | Repeat the update checks for other builds. A blank tracking field alone cannot establish whether a snap will refresh. |
 | Scope creep: AppImage, an update UI, amd64 | The PoC never finishes | Hold to the out-of-scope list; park ideas under future work in the white paper |
 
 ## Sources

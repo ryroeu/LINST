@@ -18,7 +18,7 @@ The spec defines what users see and do. Existing technologies such as Flatpak, S
 ## How it would work
 
 1. A Python packer wraps one or more existing app builds in a `.linst` file alongside a manifest, icon, and signature. A single file can carry builds for multiple backends and CPU architectures.
-2. The desktop opens the install handler when the user double-clicks the file. The handler checks the signature, selects a compatible backend and build, and shows the install dialog. When the user confirms, the handler delegates installation to that backend.
+2. The desktop opens the install handler when the user double-clicks the file. The handler checks the signature, selects a compatible backend and build, and shows the install dialog. When the user confirms, the backend installs the app and resolves any missing dependencies. LINST never bundles shared dependencies for offline installation.
 3. After a successful install, LINST adds a launchable entry to `~/Applications`. When that entry goes to the Trash, a watcher asks you to confirm, then calls the backend to remove the app and its app data. LINST manages only the apps it installs, and only a deletion through LINST, or the `linst-unmanage` command, ends that.
 
 ## Proof of concept
@@ -45,6 +45,7 @@ The Ubuntu test will pair the Snap payload with its Store-issued assertion so th
 
 Project documentation lives in [`docs/`](docs/) and is published at [ryroeu.github.io/LINST](https://ryroeu.github.io/LINST/).
 
+- [Getting started in VMware Fusion](docs/getting-started.md) covers VM setup, the first desktop tests and the Mac development workflow.
 - [Development plan](docs/development-plan.md): proof-of-concept milestones, open decisions, test matrix, desktop checklist and risks
 - [Project brief](docs/project-brief.md): the idea and the decisions made so far
 
