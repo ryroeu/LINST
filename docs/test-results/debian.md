@@ -147,3 +147,21 @@ After the rename, the original path was missing and a Trash entry still referenc
 **Metadata and visual checks passed.** In the [per-file icon comparison](../getting-started.md#compare-per-file-icons), `icon-report(1).txt` identified all three files as `application/x-linst-probe`. Both writes succeeded and GIO read back the requested `Circle.svg` and `Diamond.svg` paths. The control had no custom icon.
 
 In `icons(2).jpg`, Nemo displayed the blue circle, calculator and orange diamond on the corresponding files in the same folder as the report. [GNOME Files](ubuntu.md) produced the same result. [Dolphin](fedora.md) showed three calculators even after refresh. The screenshot does not establish how soon the icons appeared.
+
+## M0 authorization prompts · 14 December 2026
+
+**Initial script run.** The tester reported no password prompt. The [ID check](../getting-started.md#compare-authorization-prompts) printed `0` and `Desktop exit=0`. The command succeeded with effective UID 0. No cancellation was possible on this run.
+
+**Same-terminal follow-up.** The tester ran the scripts with Bash without `sudo`. The shell reported UID 1000. Both `/usr/bin/pkexec` and `/bin/pkexec` resolved to `/usr/bin/pkexec`. The supplied output showed no temporary authorization entries and did not include the exit status of `pkcheck --list-temp`.
+
+**Registered policy.** For `org.freedesktop.policykit.exec`, `pkaction` reported `auth_admin` for all three defaults (any, inactive and active). The reason the first invocation succeeded without a prompt remains unknown.
+
+**Desktop terminal approval passed.** On the first repeat with `Caller UID=1000`, the tester entered a password in the graphical prompt. The ID check printed `0` and the terminal reported `Desktop exit=0`.
+
+**Desktop terminal cancellation passed.** On the next run, again with `Caller UID=1000`, the tester clicked **Cancel** in the graphical prompt. The terminal reported `Error executing command as another user: Request dismissed` and `Desktop exit=126`. No privileged UID was printed. The [Fedora desktop trial](fedora.md) returned 127 after the same user action.
+
+**User service cancellation trial.** The transient service reported `Request dismissed`. Both the systemd process status and `Service exit=126` matched the desktop cancellation result. No privileged UID was printed.
+
+**User service approval trial.** The ID check printed `0`, systemd reported `status=0/SUCCESS` and the terminal reported `Service exit=0`. The command ran as root. The output alone does not establish whether the tester saw a graphical prompt or entered a password.
+
+**User service cancellation retest.** The tester confirmed that the graphical password prompt appeared and the service returned 126. The [Ubuntu retest](ubuntu.md) produced the same result.

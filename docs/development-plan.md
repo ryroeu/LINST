@@ -182,7 +182,13 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [x] [Compare Fedora cancellation trials](test-results/fedora.md). Both the desktop terminal and the transient systemd user service displayed a KDE prompt and returned 127.
 - [x] [Verify Fedora desktop approval](test-results/fedora.md). The ID check printed `0` and returned exit status 0.
 - [x] [Verify Fedora user service approval](test-results/fedora.md). KDE requested a password again. The service printed UID 0 and exited successfully.
-- [ ] Run both cancellation and approval trials on Debian and Ubuntu. Record cached approvals and failures separately.
+- [x] [Verify Debian desktop approval and cancellation](test-results/debian.md). Approval printed UID 0 and exited with 0. Cancellation returned 126. An earlier prompt-free success remains unexplained.
+- [x] [Compare Debian user service results](test-results/debian.md). Dismissal returned 126. The approval trial printed UID 0 and exited with 0.
+- [x] [Repeat Debian user service cancellation](test-results/debian.md). The graphical password prompt appeared and the service returned 126.
+- [x] [Compare Ubuntu cancellation results](test-results/ubuntu.md). Both the desktop terminal and the transient user service reported dismissal with exit status 126.
+- [x] [Verify Ubuntu desktop execution](test-results/ubuntu.md). The caller had UID 1000. The approval trial printed UID 0 and exited with 0.
+- [x] [Verify Ubuntu user service execution](test-results/ubuntu.md). The approval trial printed UID 0 and exited with 0.
+- [x] [Repeat Ubuntu user service cancellation](test-results/ubuntu.md). The graphical password prompt appeared and the service returned 126.
 - [ ] Test the handoff from the watcher to confirmation and the helper, including notification dismissal.
 - [x] [Verify same-path Trash matching, restoration and renaming in Nemo](test-results/debian.md) with the test script.
 - [x] [Verify same-path Trash matching, restoration and renaming in Dolphin](test-results/fedora.md) with the test script.

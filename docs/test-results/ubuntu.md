@@ -208,3 +208,17 @@ All three desktops reproduced the same case. The original path was missing and a
 **Metadata and visual checks passed.** In the [per-file icon comparison](../getting-started.md#compare-per-file-icons), GIO reported `application/x-linst-probe` for all three files and listed `accessories-calculator` first in each `standard::icon` field. Both `gio set` calls exited with status 0. The subsequent queries returned the requested `Circle.svg` and `Diamond.svg` URIs in the respective `metadata::custom-icon` fields. The control had no custom icon.
 
 In `icons.jpg`, GNOME Files displayed a blue circle for `Circle.linstprobe`, a calculator for `Control.linstprobe` and an orange diamond for `Diamond.linstprobe`. The folder name matches the report. The screenshot confirms that Files displayed distinct icons for files of the same type. The time it took for the icons to appear was not measured.
+
+## M0 authorization prompts · 14 December 2026
+
+**Desktop terminal cancellation trial.** The [ID check](../getting-started.md#compare-authorization-prompts) reported `Caller UID=1000`, `Error executing command as another user: Request dismissed` and `Desktop exit=126`.
+
+**User service cancellation trial.** The transient service reported `Request dismissed`. The main process exited with status 126 and the terminal printed `Service exit=126`.
+
+Neither trial printed a privileged UID. Both exit statuses matched [Debian](debian.md). The original logs do not establish which dialogs appeared.
+
+**Desktop terminal approval trial.** The terminal reported `Caller UID=1000`. The ID check printed `0` and the terminal reported `Desktop exit=0`. The command ran successfully as root. The output alone does not establish whether a graphical password prompt appeared.
+
+**User service approval trial.** After the desktop approval trial, the transient service printed UID `0`. Systemd reported `status=0/SUCCESS` and the terminal printed `Service exit=0`. Whether a new graphical password prompt appeared remains unconfirmed.
+
+**User service cancellation retest.** The tester confirmed that the graphical password prompt appeared and the service returned 126. The [Debian retest](debian.md) produced the same result.

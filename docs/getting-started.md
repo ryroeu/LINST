@@ -252,6 +252,15 @@ Take a screenshot before clicking. Both files request a calculator icon. First d
 
 Repeat on Fedora KDE and Ubuntu GNOME. The shared type icon tests one generic icon. Compare two distinct app icons before deciding whether per-app icons work.
 
+### Repeat the first click in Ubuntu Files
+
+The [first Ubuntu trial](test-results/ubuntu.md) opened the custom launcher in an editor. The later success followed a manual GIO launch. For this repeat, give Files 30 seconds to pick up the registration before the first double-click. This interval is a test condition and does not establish a required delay.
+
+1. Save current work and reports outside the guest or take a separate snapshot of the current Ubuntu VM. Restore Ubuntu alone to `10-ready`.
+2. Copy `check-launchers.sh` into the guest home folder and run `bash "$HOME/check-launchers.sh"`. Start timing when the **Launchers** folder appears.
+3. At the first terminal prompt, type `Skipped for timed Ubuntu test` and press Enter. Leave `Probe.desktop` unopened. Watch the icon for `Probe.linstprobe` and note when it changes, if at all. Avoid reloading the folder or running `gio open`.
+4. At 30 seconds, double-click `Probe.linstprobe` once. Cancel any chooser. After the result appears or ten seconds pass, record the initial icon, any change and its timing, and what opened at the second terminal prompt. Save `launcher-report.txt` before further testing.
+
 ### Check a launcher that opened in an editor
 
 If Files opens `Probe.linstprobe` in an editor, close the editor without saving. Keep Files running and the two probes in place. Before changing an association or moving a file to Trash, enter the **Lab** path from the report when prompted.
@@ -428,6 +437,36 @@ pkexec --disable-internal-agent /usr/bin/id -u
 printf 'Desktop exit=%s\n' "$?"
 ```
 
+**If the ID check succeeds without a prompt**, record that outcome separately. Before logging out or repeating the test, run these read-only checks in the same terminal without `sudo`.
+
+```bash
+printf 'Terminal UID=%s\n' "$(/usr/bin/id -u)"
+type -a pkexec
+pkcheck --list-temp
+printf 'Temporary authorization query exit=%s\n' "$?"
+```
+
+The terminal UID identifies the account running the check now. If it is 0, repeat the trial from a regular user's desktop terminal. The [pkcheck manual](https://polkit.pages.freedesktop.org/polkit/pkcheck.1.html) describes how to list temporary authorizations for the current session. A later listing alone cannot establish why an earlier request succeeded. Record empty output or errors too.
+
+For a nonzero terminal UID, compare the executable paths and inspect the registered default action in the same session. Record whether the original command or its wrapper ran under `sudo`.
+
+```bash
+readlink -f /usr/bin/pkexec /bin/pkexec
+pkaction --action-id org.freedesktop.policykit.exec --verbose
+```
+
+The [action details](https://polkit.pages.freedesktop.org/polkit/pkaction.1.html) show the registered defaults. A program-specific action or local rule can change the authorization decision. Keep the prompt-free result separate from the cancellation and approval trials.
+
+If the cause remains unclear, paste the following block directly into the same terminal. This repeat records the calling UID alongside the result and bypasses any shell script used for the first run. Cancel any authentication prompt without entering a password.
+
+```bash
+printf 'Caller UID=%s\n' "$(/usr/bin/id -u)"
+/usr/bin/pkexec --disable-internal-agent /usr/bin/id -u
+printf 'Desktop exit=%s\n' "$?"
+```
+
+Record whether a dialog appeared. If the command again returns UID 0 without a prompt, preserve both results for comparison before testing a fresh login.
+
 **User service.** Run this block separately. If a password dialog appears, click **Cancel** without entering a password. Record whether a dialog appeared, the action taken and the complete terminal output, including any service startup error. The [Fedora desktop trial](test-results/fedora.md) showed a prompt and returned 127, so the exit code alone cannot tell us whether the dialog appeared.
 
 ```bash
@@ -436,6 +475,20 @@ printf 'Service exit=%s\n' "$?"
 ```
 
 Repeat each block with approval for the ID check. A successful privileged call prints `0`. Record the prompt, cancellation, failure, timeout or cached authorization separately. Use a fresh login if authorization is cached. The service call is a diagnostic only. For the M0 prototype, have the user service save a pending request, send a notification, and let the foreground UI request authorization after explicit confirmation. Test dismissal, reopening, cancellation and retry using the harmless ID check. A dismissed notification must leave the request pending.
+
+#### Authorization results · 13–14 December 2026
+
+The table gives exit codes for the twelve trials. All six approval trials printed effective UID `0`. None of the cancellation trials printed a privileged UID.
+
+| VM | Desktop cancel | Service cancel | Desktop approve | Service approve |
+| --- | ---: | ---: | ---: | ---: |
+| [Debian Cinnamon](test-results/debian.md) | 126 | 126 | 0 | 0 |
+| [Fedora KDE](test-results/fedora.md) | 127 | 127 | 0 | 0 |
+| [Ubuntu GNOME](test-results/ubuntu.md) | 126 | 126 | 0 | 0 |
+
+Fedora displayed a dialog in both cancellation trials despite returning 127. LINST should stop when authorization fails and avoid diagnosing a missing dialog from the exit code alone.
+
+In two additional user service cancellation tests, Debian and Ubuntu each displayed a graphical password prompt and returned 126. All three desktops have now shown a graphical prompt from a transient user service in a logged-in session. The retests establish what appeared during cancellation only. An earlier Debian desktop run succeeded without a prompt for an unknown reason. These additional runs are outside the twelve trials above.
 
 ## Flatpak on Debian
 
@@ -554,6 +607,7 @@ Review the [M0 checklist](development-plan.md#milestones) and record decisions i
 - [x] Verify that Dolphin's default rename preserves the compound suffix and displayed icon.
 - [x] Check activation of the renamed Fedora probe with a temporary handler. Orbit opened the Circle document.
 - [x] Test a rename after recording file identity. The Fedora handler accepted the renamed file and opened the expected document.
+- [x] [Compare authorization results](#authorization-results--1314-december-2026) and verify that a transient user service can trigger a graphical password prompt on all three desktops.
 - [ ] Investigate the initial Ubuntu double-click failure and verify the watcher confirmation flow on all three desktops.
 - [x] [Signed Flatpak update evidence](test-results/debian.md) with the app origin and signing key.
 - [x] [Clean Debian install and signed update repeat](test-results/debian.md).

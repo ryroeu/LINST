@@ -2,6 +2,11 @@
 # LINST M0. Run in a disposable Ubuntu, Fedora or Debian desktop VM.
 set -euo pipefail
 umask 077
+if (( $# > 1 )) || [[ -n ${1:-} && $1 != --timed ]]; then
+    echo 'Usage: bash check-launchers.sh [--timed]' >&2
+    exit 2
+fi
+mode=${1:-comparison}
 if [[ $EUID == 0 || ! -t 0 || -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
     echo 'Use a terminal in the guest desktop session as your regular user.' >&2
     exit 1
@@ -21,7 +26,11 @@ handler="$data_home/applications/linst-probe.desktop"
 printf 'Report: %s\n' "$report"
 
 setup() {
-    echo 'LINST M0 launcher comparison v1'
+    if [[ $mode == --timed ]]; then
+        echo 'LINST M0 timed first click v1'
+    else
+        echo 'LINST M0 launcher comparison v1'
+    fi
     date -u '+UTC %Y-%m-%d %H:%M:%S'
     grep '^PRETTY_NAME=' /etc/os-release
     printf 'Desktop=%s Session=%s\nLab=%s\n' "${XDG_CURRENT_DESKTOP:-unknown}" "${XDG_SESSION_TYPE:-unknown}" "$lab"
@@ -92,22 +101,47 @@ EOF
         echo 'Registration check failed. Keep this report and stop before double-clicking.'
         return 1
     fi
-    echo 'Compare the two Probe files. Both request a calculator icon.'
-    echo 'Record the first double-click result. Cancel trust or app chooser prompts.'
-    echo 'Return to this folder if Opened appears. Leave all files in place.'
+    if [[ $mode == --timed ]]; then
+        date -u '+Registration checked at %Y-%m-%d %H:%M:%S UTC'
+        echo 'Watch the icon on Probe.linstprobe. Leave Desktop Probe alone.'
+        echo 'Do not refresh or open anything until the countdown ends.'
+    else
+        echo 'Compare the two Probe files. Both request a calculator icon.'
+        echo 'Record the first double-click result. Cancel trust or app chooser prompts.'
+        echo 'Return to this folder if Opened appears. Leave all files in place.'
+    fi
     xdg-open "$lab" </dev/null >"$work/open-folder.log" 2>&1 &
 }
 
 trap 'echo "Check stopped. Keep $report for review." >&2' ERR
 setup 2>&1 | tee "$report"
-for item in 'Probe.desktop (may appear as Desktop Probe)' 'Probe.linstprobe'; do
-    printf '\nDouble-click %s once.\n' "$item"
-    read -r -p 'Which icon appeared and what happened? ' result
-    printf '%s: %s\n' "$item" "$result" >> "$report"
-done
+if [[ $mode == --timed ]]; then
+    read -r -p 'Once Launchers is visible, press Enter here to start the 30-second timer. ' _
+    date -u '+Timer started at %Y-%m-%d %H:%M:%S UTC' >> "$report"
+    for ((remaining=30; remaining>0; remaining--)); do
+        printf '\rWatch Probe.linstprobe. Wait %2d seconds. ' "$remaining"
+        sleep 1
+    done
+    date -u '+Click requested at %Y-%m-%d %H:%M:%S UTC' >> "$report"
+    printf '\nNOW: Double-click Probe.linstprobe once. Cancel any chooser.\n'
+    echo 'Wait for a result or ten seconds before answering.'
+    read -r -p 'What was the initial icon? If it changed, when and to what? ' icon
+    read -r -p 'What opened after the double-click? ' result
+    printf 'Icon: %s\nProbe.linstprobe: %s\n' "$icon" "$result" >> "$report"
+else
+    for item in 'Probe.desktop (may appear as Desktop Probe)' 'Probe.linstprobe'; do
+        printf '\nDouble-click %s once.\n' "$item"
+        read -r -p 'Which icon appeared and what happened? ' result
+        printf '%s: %s\n' "$item" "$result" >> "$report"
+    done
+fi
 if [[ -f "$work/launches.txt" ]]; then
     cat "$work/launches.txt" >> "$report"
 else
     echo 'No helper launch recorded.' >> "$report"
+fi
+if [[ $mode == --timed ]]; then
+    printf '\n--- Copy this report ---\n'
+    cat "$report"
 fi
 printf 'Share %s\n' "$report"
