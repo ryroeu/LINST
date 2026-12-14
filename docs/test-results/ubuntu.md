@@ -194,7 +194,59 @@ The text document icon remained unchanged through the countdown. Double-clicking
 
 **On returning to Launchers**, the tester saw the calculator icon on `Probe.linstprobe` before the planned manual reload.
 
-**The second double-click opened the expected folder.** The tester confirmed that the same file opened **Opened**. No manual refresh or direct `gio open` was reported between attempts. The original report ended before this retry. A fresh read of `launches.txt` can establish when the helper ran. The timing and trigger of the icon change remain unknown.
+**The second double-click opened the expected folder.** The tester confirmed that the same file opened **Opened**. No manual refresh or direct `gio open` was reported between attempts. After the retry, `launches.txt` contained one entry, `2026-12-14T16:33:38.982437+00:00 mime`. The helper ran about 7 minutes 48 seconds after registration was verified and 6 minutes 35 seconds after the first click cue.
+
+The timestamp records the successful retry. The icon had already changed by then. This trial leaves open whether the change depended on the earlier attempt to open the file. A successful registration check alone did not predict first-click success in Files.
+
+## M0 passive icon observation · 14 December 2026, 16:45 UTC
+
+**The text icon persisted for eight minutes.** In `~/linst-launch.wYRFXC/Launchers`, the [observation script](../getting-started.md#watch-the-ubuntu-icon-before-the-first-click) verified `application/x-linst-probe` and `linst-probe.desktop` at 16:45:08 UTC. The tester saw no icon change while the folder remained open through the 16:53:08 cutoff. The first double-click opened the default text editor. The report recorded no helper launch.
+
+**The calculator was visible on re-entry.** After the failed click, the tester went up to the parent folder and immediately reopened **Launchers**. The calculator icon was visible on return. Both the failed click and navigation preceded this observation. The report covers only the first click and does not establish whether the file launched correctly after re-entry.
+
+Waiting eight minutes exceeded the earlier successful retry interval. An eight-minute delay would have left the first click broken in this run.
+
+## M0 folder re-entry before the first click · 14 December 2026
+
+**The calculator appeared before either file was opened.** In the [folder navigation trial](../getting-started.md#re-enter-launchers-before-the-first-click), the script verified `application/x-linst-probe` and `linst-probe.desktop` at 17:03:39 UTC in `~/linst-launch.vC1CrU/Launchers`. The tester saw a text document icon, went up one level and immediately reopened **Launchers**. The calculator icon was visible on return, before the countdown started at 17:05:08 UTC.
+
+**The first double-click passed.** The script gave the click cue at 17:05:38 UTC. The tester saw **Opened** and the helper logged `2026-12-14T17:05:49.738139+00:00 mime`. The helper ran about 2 minutes 11 seconds after registration verification. The report does not timestamp the actual click.
+
+| First view in Files | Icon before first click | First click | Helper log |
+| --- | --- | --- | --- |
+| Remained open for eight minutes | Text document | Text editor | No entry |
+| Went up one level and returned before clicking | Calculator | **Opened** folder | One `mime` entry |
+
+This run demonstrates that the launcher can work on the first attempt without a prior failed click or a direct GIO launch. It does not identify the mechanism inside Files. LINST still needs a first-click path that works in the original folder view without asking users to navigate away.
+
+## M0 registration before launcher creation · 14 December 2026, 17:15 UTC
+
+**Registration passed. First-click activation failed.** In `~/linst-launch.9lruoe/Launchers`, the [register-first probe](../getting-started.md#register-the-type-before-creating-the-launcher) set the default handler, created `Probe.linstprobe` and verified `application/x-linst-probe` and `linst-probe.desktop`, in that order. All three steps were logged at 17:15:06 UTC. The script requested that Files open **Launchers** only after these checks.
+
+The timer started at 17:15:24 UTC. At the click cue at 17:15:54, 48 seconds after verification, the text icon remained. The first double-click opened the default text editor. The helper logged no launch.
+
+Reversing the creation and registration order alone did not resolve the first-click failure. The earlier folder re-entry result makes a stale view plausible. The evidence does not establish the cause. This trial also leaves open how Files handles a launcher created later with a type registered during a separate LINST setup.
+
+## M0 delay before first display · 14 December 2026
+
+**First display and first double-click passed in the original folder view.** The `LINST M0 register first v2` report for `~/linst-launch.I165CF/Launchers` recorded the default handler at 17:41:06 UTC. The six-second wait ended at 17:41:12. The script then created `Probe.linstprobe` and verified `application/x-linst-probe` and `linst-probe.desktop` in the same second.
+
+The calculator icon appeared on first display and stayed visible. The countdown started at 17:42:29 and the script requested the click at 17:42:59. The first double-click opened **Opened** and the helper logged `2026-12-14T17:43:03.715915+00:00 mime`. No reload or navigation was reported.
+
+| [Registration-first trial](../getting-started.md#register-the-type-before-creating-the-launcher) | Delay before file creation | Initial icon | First double-click |
+| --- | --- | --- | --- |
+| v1 | No added wait | Text document | Editor, no helper entry |
+| v2 | 6 seconds | Calculator | **Opened**, one `mime` entry |
+
+The click cue came 107 seconds after file creation, so this run left immediate activation untested.
+
+## M0 first click without a countdown · 14 December 2026, 18:05 UTC
+
+**Passed in the original folder view.** The [immediate-click trial](../getting-started.md#test-the-first-click-without-a-countdown) ran in `~/linst-launch.TGy8D5/Launchers` on Ubuntu 26.10 GNOME under Wayland. The script set the default handler at 18:05:35 UTC. At 18:05:41, after the six-second wait, it created `Probe.linstprobe`, verified `application/x-linst-probe` and `linst-probe.desktop`, and requested that Files open the folder.
+
+The calculator icon was present immediately and stayed visible. The first double-click opened **Opened**. The helper logged `2026-12-14T18:05:43.077539+00:00 mime`. Roughly two seconds separated the folder-open request and the helper entry. That interval includes displaying the folder and the tester's reaction. The script did not timestamp the click itself.
+
+Both v2 trials passed with the six-second wait before file creation. The second needed no countdown after opening the folder. These runs support the timing hypothesis for newly registered types, but do not establish the underlying mechanism, the shortest effective wait or a need to delay subsequent installations that reuse a registered type.
 
 ## M0 home Trash comparison · 13 December 2026, 16:50 UTC
 

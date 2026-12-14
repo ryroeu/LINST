@@ -2,11 +2,21 @@
 # LINST M0. Run in a disposable Ubuntu, Fedora or Debian desktop VM.
 set -euo pipefail
 umask 077
-if (( $# > 1 )) || [[ -n ${1:-} && $1 != --timed ]]; then
-    echo 'Usage: bash check-launchers.sh [--timed]' >&2
-    exit 2
-fi
 mode=${1:-comparison}
+usage() {
+    echo 'Usage: bash check-launchers.sh [--timed | --watch-icon | --register-first | --register-first-v1 | --immediate]' >&2
+    exit 2
+}
+(( $# <= 1 )) || usage
+register_version=v1
+immediate=no
+case "$mode" in
+    --register-first) register_version=v2 ;;
+    --immediate) mode=--register-first; register_version=v2; immediate=yes ;;
+    --register-first-v1) mode=--register-first ;;
+    comparison|--timed|--watch-icon) ;;
+    *) usage ;;
+esac
 if [[ $EUID == 0 || ! -t 0 || -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
     echo 'Use a terminal in the guest desktop session as your regular user.' >&2
     exit 1
@@ -25,8 +35,19 @@ xml="$data_home/mime/packages/linst-probe.xml"
 handler="$data_home/applications/linst-probe.desktop"
 printf 'Report: %s\n' "$report"
 
+create_probe() {
+    printf 'install-id=old\n' > "$lab/Probe.linstprobe"
+}
+
 setup() {
-    if [[ $mode == --timed ]]; then
+    if [[ $immediate == yes ]]; then
+        echo 'LINST M0 register first v2 (immediate click)'
+        echo 'No countdown. Double-click Probe.linstprobe once as soon as Launchers appears, whatever its icon.'
+    elif [[ $mode == --register-first ]]; then
+        echo "LINST M0 register first $register_version"
+    elif [[ $mode == --watch-icon ]]; then
+        echo 'LINST M0 icon before first click v1'
+    elif [[ $mode == --timed ]]; then
         echo 'LINST M0 timed first click v1'
     else
         echo 'LINST M0 launcher comparison v1'
@@ -68,7 +89,9 @@ Icon=accessories-calculator
 Terminal=false
 EOF
     chmod u+x "$lab/Probe.desktop"
-    printf 'install-id=old\n' > "$lab/Probe.linstprobe"
+    if [[ $mode != --register-first ]]; then
+        create_probe
+    fi
     cat > "$xml" <<'XML'
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
@@ -93,6 +116,19 @@ EOF
     update-mime-database "$data_home/mime"
     update-desktop-database "$data_home/applications"
     xdg-mime default linst-probe.desktop "$mime"
+    if [[ $mode == --register-first ]]; then
+        date -u '+Default handler set at %Y-%m-%d %H:%M:%S UTC'
+        # Experimental delay before the first folder view. Keep the v1
+        # control and the other original modes free of this delay.
+        if [[ $register_version == v2 ]]; then
+            echo 'Waiting 6 seconds before creating the launcher...'
+            sleep 6
+            date -u '+MIME wait ended at %Y-%m-%d %H:%M:%S UTC'
+        fi
+        create_probe
+        date -u '+Probe.linstprobe created at %Y-%m-%d %H:%M:%S UTC'
+        echo 'Stay in Launchers. Do not go up to the parent folder or reload.'
+    fi
     local detected selected
     detected=$(xdg-mime query filetype "$lab/Probe.linstprobe")
     selected=$(xdg-mime query default "$mime")
@@ -101,10 +137,14 @@ EOF
         echo 'Registration check failed. Keep this report and stop before double-clicking.'
         return 1
     fi
-    if [[ $mode == --timed ]]; then
+    if [[ $immediate == yes ]]; then
+        date -u '+Registration checked at %Y-%m-%d %H:%M:%S UTC'
+        echo 'Double-click Probe.linstprobe once when the folder appears. Cancel any chooser.'
+        date -u '+Folder open requested at %Y-%m-%d %H:%M:%S UTC'
+    elif [[ $mode != comparison ]]; then
         date -u '+Registration checked at %Y-%m-%d %H:%M:%S UTC'
         echo 'Watch the icon on Probe.linstprobe. Leave Desktop Probe alone.'
-        echo 'Do not refresh or open anything until the countdown ends.'
+        echo 'Keep Files and the terminal visible. Do not refresh or open either probe until NOW.'
     else
         echo 'Compare the two Probe files. Both request a calculator icon.'
         echo 'Record the first double-click result. Cancel trust or app chooser prompts.'
@@ -113,17 +153,43 @@ EOF
     xdg-open "$lab" </dev/null >"$work/open-folder.log" 2>&1 &
 }
 
-trap 'echo "Check stopped. Keep $report for review." >&2' ERR
-setup 2>&1 | tee "$report"
-if [[ $mode == --timed ]]; then
+wait_for_countdown() {
     read -r -p 'Once Launchers is visible, press Enter here to start the 30-second timer. ' _
     date -u '+Timer started at %Y-%m-%d %H:%M:%S UTC' >> "$report"
     for ((remaining=30; remaining>0; remaining--)); do
         printf '\rWatch Probe.linstprobe. Wait %2d seconds. ' "$remaining"
         sleep 1
     done
-    date -u '+Click requested at %Y-%m-%d %H:%M:%S UTC' >> "$report"
-    printf '\nNOW: Double-click Probe.linstprobe once. Cancel any chooser.\n'
+}
+
+wait_for_icon() {
+    date -u '+Observation started at %Y-%m-%d %H:%M:%S UTC' >> "$report"
+    echo 'The eight-minute timer is running. Watch Probe.linstprobe.'
+    echo 'Press Enter here only when you see its calculator icon. Otherwise wait for NOW.'
+    local start=$SECONDS limit=480
+    if read -r -t "$limit" _; then
+        date -u '+Calculator reported at %Y-%m-%d %H:%M:%S UTC' >> "$report"
+    elif (( SECONDS - start >= limit )); then
+        date -u '+No calculator reported by cutoff at %Y-%m-%d %H:%M:%S UTC' >> "$report"
+        echo 'Eight minutes elapsed.'
+    else
+        echo 'Observation interrupted. No click requested.' | tee -a "$report"
+        return 1
+    fi
+}
+
+trap 'echo "Check stopped. Keep $report for review." >&2' ERR
+setup 2>&1 | tee "$report"
+if [[ $mode != comparison ]]; then
+    if [[ $immediate == no ]]; then
+        if [[ $mode == --watch-icon ]]; then
+            wait_for_icon
+        else
+            wait_for_countdown
+        fi
+        date -u '+Click requested at %Y-%m-%d %H:%M:%S UTC' >> "$report"
+        printf '\nNOW: Double-click Probe.linstprobe once. Cancel any chooser.\n'
+    fi
     echo 'Wait for a result or ten seconds before answering.'
     read -r -p 'What was the initial icon? If it changed, when and to what? ' icon
     read -r -p 'What opened after the double-click? ' result
@@ -140,7 +206,7 @@ if [[ -f "$work/launches.txt" ]]; then
 else
     echo 'No helper launch recorded.' >> "$report"
 fi
-if [[ $mode == --timed ]]; then
+if [[ $mode != comparison ]]; then
     printf '\n--- Copy this report ---\n'
     cat "$report"
 fi

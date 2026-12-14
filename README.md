@@ -49,6 +49,13 @@ Project documentation lives in [`docs/`](docs/) and is published at [ryroeu.gith
 - [Development plan](docs/development-plan.md): proof-of-concept milestones, open decisions, test matrix, desktop checklist and risks
 - [Project brief](docs/project-brief.md): the idea and the decisions made so far
 
+### Packaging tools for developers
+
+The proposed tools share one packaging library. The CLI comes first, with the graphical client deferred until after the proof of concept.
+
+- [Packaging CLI](docs/cli/index.md) covers the proposed `linst-pack` commands, a shared project file and an automated release workflow.
+- [LINST Builder](docs/gui/index.md) shows how the graphical app would use that same project to preview, validate and export a release.
+
 ## License
 
 LINST is released under the [MIT License](LICENSE).

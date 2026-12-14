@@ -116,6 +116,12 @@ This completes the M0 Flatpak experiment. The result covers a user-requested upd
 
 The completed `launcher-report.txt` confirms that the helper logged `desktop` at 15:25:59 UTC and `mime` at 15:28:47 UTC. The two entries corroborate the observed folder openings. Both files requested the same icon. The custom type still needs a separate test for distinct per-app icons.
 
+## M0 registration before launcher creation · 14 December 2026, 17:48 UTC
+
+**First display and first double-click passed.** The [registration-first v2 trial](../getting-started.md#register-the-type-before-creating-the-launcher) ran in `~/linst-launch.a685Un/Launchers` on Debian 13 Cinnamon under X11. The script set the default handler at 17:48:44 UTC. At 17:48:50, after the six-second wait, it created `Probe.linstprobe` and verified `application/x-linst-probe` and `linst-probe.desktop`.
+
+Nemo displayed the calculator icon immediately and it stayed visible. The countdown started at 17:49:12 and the click cue appeared at 17:49:42. The first double-click opened **Opened**. The helper logged `2026-12-14T17:50:34.648847+00:00 mime`. The report records the cue and helper invocation, so the actual click time and launch latency remain unknown. The earlier Debian comparison also succeeded without an added wait.
+
 ## M0 home Trash comparison · 13 December 2026, 15:36 UTC
 
 **Same-path comparison passed.** In `trash-27rqtwqs.txt`, the [Trash probe](../getting-started.md#match-a-file-to-its-trash-entry) found two distinct file and metadata pairs for the same original `Launchers/Probe.linstprobe` path. The file contents identified the installation represented by each entry.

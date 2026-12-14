@@ -261,9 +261,54 @@ The [first Ubuntu trial](test-results/ubuntu.md) opened the custom launcher in a
 3. When **Launchers** appears, note the initial icon on `Probe.linstprobe`. Press Enter in the terminal to start the 30-second countdown. Watch for any icon change. Leave **Desktop Probe** unopened and avoid reloading the folder or running `gio open`.
 4. At **NOW**, double-click `Probe.linstprobe` once. Cancel any chooser. After the result appears or ten seconds pass, answer the two terminal questions about the icon and what opened. Save the printed report or `launcher-report.txt` before further testing. The script timestamps the cue to click. The helper logs its own launch if invoked.
 
+### Watch the Ubuntu icon before the first click
+
+The [timed Ubuntu retry](test-results/ubuntu.md) succeeded about 7 minutes 48 seconds after verification. The first attempt had already opened the editor. This follow-up tests whether the calculator icon can appear before anyone opens the file. Eight minutes is an observation limit chosen for this experiment.
+
+1. Save the previous report and `launches.txt` outside the guest, along with any other work to keep. Restore only Ubuntu to `10-ready` so the earlier registration is absent.
+2. Copy the updated [check-launchers.sh](../tests/vm/check-launchers.sh) to the guest home folder. Run `bash "$HOME/check-launchers.sh" --watch-icon`. The timer starts automatically.
+3. Keep the **Launchers** folder and terminal visible. Leave both files unopened. Avoid refreshing, navigating away or running `gio open`. Press Enter in the terminal as soon as the calculator appears on `Probe.linstprobe`, including if it appears immediately. Otherwise wait for the eight-minute cutoff. The report timestamps the keypress, so note any delay in noticing the icon.
+4. When **NOW** appears, double-click `Probe.linstprobe` once, even if the icon is still generic. Cancel any chooser. After the result appears or ten seconds pass, answer the two questions and save the printed report.
+
+### Re-enter Launchers before the first click
+
+In the [eight-minute trial](test-results/ubuntu.md), the calculator appeared after both a failed click and a trip to the parent folder. This short follow-up checks whether the icon and handler can work without a prior failed click.
+
+1. Save any work to keep outside the guest. Restore Ubuntu alone to `10-ready`. Copy the same [check-launchers.sh](../tests/vm/check-launchers.sh) to the guest home folder and run `bash "$HOME/check-launchers.sh" --timed`.
+2. Before pressing Enter, note the icon for `Probe.linstprobe`. In the same Files tab, go up to the parent `linst-launch.*` folder, immediately reopen **Launchers** and note the icon again. Leave both files unopened. Avoid refreshing or running `gio open`.
+3. Press Enter in the terminal to begin the 30-second countdown. At **NOW**, double-click `Probe.linstprobe` once. Cancel any chooser. After the result appears or ten seconds pass, record the icons on initial entry, on return and at **NOW** in the first answer. Record what opened in the second answer. Save the report.
+
+In the [Ubuntu trial](test-results/ubuntu.md), the calculator appeared on return and the first double-click opened **Opened**. The helper logged one `mime` entry. The earlier failed click was unnecessary.
+
+### Register the type before creating the launcher
+
+The [registration order](project-brief.md#decisions) applies to every supported desktop. Both registration-first trials update the MIME and desktop databases and set the default handler before creating `Probe.linstprobe`. The v2 trial adds six seconds between setting the handler and creating the file. To reproduce the original no-delay control, use `--register-first-v1` on a separate clean run. The delay is an experiment for newly registered types.
+
+1. Start with Ubuntu. Test Debian and Fedora separately when ready. Save any reports and other work to keep outside the guest. Restore only the VM under test to `10-ready` and copy the updated [check-launchers.sh](../tests/vm/check-launchers.sh) into the guest home folder.
+2. Run `bash "$HOME/check-launchers.sh" --register-first`. Check for `LINST M0 register first v2` and the six-second wait before file creation. Record the initial icon for `Probe.linstprobe` and press Enter in the terminal as soon as the folder appears.
+3. Keep the original folder view open. Avoid navigation, refreshes and direct GIO launches. At **NOW**, double-click `Probe.linstprobe` once. Cancel any chooser. After the result appears or ten seconds pass, answer the terminal questions and save the report. Record any icon change and check for both the **Opened** folder and a `mime` entry.
+
+The v2 comparison passed once on each desktop. All three trials included a countdown after the folder appeared. These results establish first-click activation under the test conditions. They do not establish that every desktop needs a delay.
+
+| Desktop | Initial icon | First double-click | Helper log |
+| --- | --- | --- | --- |
+| [Ubuntu GNOME](test-results/ubuntu.md) | Calculator | **Opened** | One `mime` entry |
+| [Debian Cinnamon](test-results/debian.md) | Calculator | **Opened** | One `mime` entry |
+| [Fedora KDE](test-results/fedora.md) | Calculator | **Opened** | One `mime` entry |
+
+### Test the first click without a countdown
+
+Use Ubuntu first. This trial retains the six-second wait before file creation and removes the countdown after the folder opens. It checks what happens when someone opens a newly visible launcher immediately.
+
+1. Preserve reports and other work outside the guest. Restore Ubuntu to `10-ready` and copy the updated [check-launchers.sh](../tests/vm/check-launchers.sh) to the guest home folder.
+2. Run `bash "$HOME/check-launchers.sh" --immediate`. As soon as **Launchers** appears, double-click `Probe.linstprobe` once, whatever its icon. Skip **Desktop Probe**. Do not refresh, change folders or wait for a cue.
+3. Cancel any chooser. After the result appears or ten seconds pass, report the initial icon and what opened. Save the printed report. The folder-open request and helper timestamps include time spent displaying the folder and reacting to it. They cannot measure click-to-launch latency.
+
+The [Ubuntu immediate-click trial](test-results/ubuntu.md) passed. The calculator appeared on first display and the first double-click opened **Opened**. Keep the six-second delay as a tested condition for a newly registered type. These trials did not test a file that was already visible during registration or an app using a previously registered type.
+
 ### Reload the original Ubuntu folder
 
-If the timed trial opens the editor, close the document without saving. Keep the same **Launchers** tab open. Check the icon again before reloading. If it has already changed, skip the reload and record the change. Otherwise, press **Ctrl+R** once in Files and record the icon after the reload. Double-click `Probe.linstprobe` once and record what opens. Avoid running `gio open` or changing the default handler during this comparison.
+If the timed or register-first trial opens the editor, close the document without saving. Keep the same **Launchers** tab open. Check the icon again before reloading. If it has already changed, skip the reload and record the change. Otherwise, press **Ctrl+R** once in Files and record the icon after the reload. Double-click `Probe.linstprobe` once and record what opens. Avoid running `gio open` or changing the default handler during this comparison.
 
 Check `launches.txt` in the folder containing `launcher-report.txt` for a new `mime` entry. The original report only covers the first click. If the editor opens again, continue with the checks below.
 
@@ -614,7 +659,13 @@ Review the [M0 checklist](development-plan.md#milestones) and record decisions i
 - [x] Check activation of the renamed Fedora probe with a temporary handler. Orbit opened the Circle document.
 - [x] Test a rename after recording file identity. The Fedora handler accepted the renamed file and opened the expected document.
 - [x] [Compare authorization results](#authorization-results--1314-december-2026) and verify that a transient user service can trigger a graphical password prompt on all three desktops.
-- [ ] Investigate the initial Ubuntu double-click failure and verify the watcher confirmation flow on all three desktops.
+- [x] [Compare waiting with folder re-entry on Ubuntu](test-results/ubuntu.md). Re-entry before the first click succeeded. Waiting eight minutes in the same folder view failed.
+- [x] [Test registration before launcher creation on Ubuntu](test-results/ubuntu.md). The first double-click still opened the editor.
+- [x] [Check the initial icon and first click on Ubuntu with a six-second wait before file creation](test-results/ubuntu.md). Both passed in one v2 trial.
+- [x] [Repeat v2 on Debian](test-results/debian.md). The initial icon and first double-click both passed.
+- [x] [Repeat v2 on Fedora](test-results/fedora.md). The initial icon and first double-click both passed. The `qtpaths` warning recurred.
+- [x] [Check immediate activation separately on Ubuntu](test-results/ubuntu.md). The first double-click worked without a countdown, reload or folder navigation.
+- [ ] Verify the watcher confirmation flow on all three desktops.
 - [x] [Signed Flatpak update evidence](test-results/debian.md) with the app origin and signing key.
 - [x] [Clean Debian install and signed update repeat](test-results/debian.md).
 - [x] [Automatic Snap refresh](test-results/ubuntu.md) from the Store-asserted local installation.

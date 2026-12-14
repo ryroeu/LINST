@@ -4,7 +4,7 @@ title: Development Plan
 
 # LINST proof of concept: development plan
 
-Last updated December 13, 2026
+Last updated December 14, 2026
 
 ## Purpose and success criteria
 
@@ -46,6 +46,7 @@ The PoC builds the four components in the [project brief](project-brief.md) and 
 
 **Out of scope**
 
+- Implementing the [LINST Builder GUI](gui/index.md) during the proof of concept. Its design informs the shared packaging library and CLI.
 - amd64 testing. The portability rules in the brief still apply to every line of code.
 - AppImage as a backend, pending the decision below
 - Snap options B and D: `--dangerous`, self-signed snaps, Store-free signing from Canonical
@@ -109,14 +110,17 @@ LINST/
 │   ├── select.py         picks backend and payload for this machine
 │   ├── signing.py        Ed25519 sign and verify
 │   ├── backends/         base.py, flatpak.py, snap.py
-│   ├── packer/           linst-pack command
+│   ├── packer/           shared packaging library and linst-pack command
 │   ├── handler/          linst-install command and GTK dialog
 │   ├── applications/     launchers, registry, watcher, linst-unmanage
 │   └── helper/           privileged steps run through pkexec
 ├── data/                 handler .desktop file, systemd user unit, polkit policy
 ├── scripts/              install.sh, uninstall.sh
 ├── tests/                unit/, vm/
-├── docs/test-results/    one file per distro
+├── docs/
+│   ├── cli/              packaging walkthrough, command reference and project format
+│   ├── gui/              LINST Builder design and workflow
+│   └── test-results/     one file per distro
 └── whitepaper/
 ```
 
@@ -166,7 +170,17 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [x] [Repeat the Ubuntu first-click test](test-results/ubuntu.md) from `10-ready` without an intervening `gio open`. The click cue came 73 seconds after verification. The text icon persisted, the editor opened and the helper logged no launch.
 - [x] [Check the Ubuntu icon before reloading](test-results/ubuntu.md). The calculator icon was already visible on returning to the folder.
 - [x] [Retry the Ubuntu probe after the icon changed](test-results/ubuntu.md). The same file opened **Opened** with no manual reload or direct GIO launch reported.
-- [ ] Check the timed Ubuntu trial's `launches.txt` for the retry's `mime` entry.
+- [x] [Verify the Ubuntu retry in the helper log](test-results/ubuntu.md). The single `mime` entry was about 7 minutes 48 seconds after registration verification. The icon change was earlier and was not timed.
+- [x] [Observe the Ubuntu icon for eight minutes](test-results/ubuntu.md). The text icon persisted and the first click opened the editor. The calculator was visible after going up one folder and back.
+- [x] [Re-enter Launchers before opening either file](test-results/ubuntu.md). The calculator icon appeared immediately on return, before the first double-click.
+- [x] [Verify the first double-click after folder re-entry](test-results/ubuntu.md). Files opened **Opened** and the helper recorded one `mime` entry.
+- [x] [Test registration before launcher creation on Ubuntu](test-results/ubuntu.md). Registration passed. The original view still showed the text icon, the first click opened the editor and the helper logged no launch.
+- [x] [Observe the initial icon in the Ubuntu follow-up](test-results/ubuntu.md). The calculator appeared on first display.
+- [x] [Verify Ubuntu registration-first v2](test-results/ubuntu.md). After a six-second delay before file creation, the initial calculator icon, **Opened** folder and one `mime` entry confirmed the first-click result.
+- [x] [Verify Ubuntu v2 without a countdown](test-results/ubuntu.md). After the six-second wait before file creation, the calculator appeared immediately and the first double-click opened **Opened** with one `mime` entry.
+- [ ] [Test a reload of the original Ubuntu folder](getting-started.md#reload-the-original-ubuntu-folder) before navigating away or opening the file via GIO.
+- [x] [Verify Debian registration-first v2](test-results/debian.md). Nemo displayed the calculator immediately. The first double-click opened **Opened** and the helper logged one `mime` entry.
+- [x] [Verify Fedora registration-first v2](test-results/fedora.md). Dolphin displayed the calculator immediately. The first double-click opened **Opened** and logged one `mime` entry despite the recurring `qtpaths` warning.
 - [x] [Verify distinct per-file icons in GNOME Files](test-results/ubuntu.md). Both custom SVGs appeared alongside the default calculator icon for the same file type.
 - [x] [Compare per-file icons in Dolphin](test-results/fedora.md). GIO stored both custom icons. All three files showed the calculator even after refresh.
 - [x] [Verify distinct per-file icons in Nemo](test-results/debian.md). Both SVGs appeared alongside the default calculator icon.
@@ -203,6 +217,7 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 
 ### M1 · Spec v0
 
+- [ ] Review the [editable project proposal](cli/project.md) alongside the signed manifest. Define which project fields become release metadata and which remain local.
 - [ ] Write `spec/linst-v0.md`: extension, MIME type, magic header, container layout, install and uninstall behaviour, `~/Applications`
 - [ ] Manifest JSON Schema: id, name, version, publisher, icon, payloads (backend, architecture, file, backend-specific fields) and a SHA-256 for every file except the manifest and its signature, which have fixed names
 - [ ] Architecture table: LINST names mapped to Debian and Snap (`arm64`, `amd64`) and to Flatpak (`aarch64`, `x86_64`)
@@ -219,18 +234,19 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 ### M2 · Packer and install handler (Debian)
 
 - [ ] `container` and `manifest` modules: write, read, validate; extract tar entries with Python's `data` filter so none can land outside the target folder, with limits on archive size and file count, and rejection of unlisted and duplicate entries
-- [ ] `linst-pack` for Flatpak payloads, with Ed25519 signing (Snap payloads come in M4)
+- [ ] Implement Flatpak packaging and Ed25519 signing in a shared Python library. Expose it through [`linst-pack`](cli/index.md) and test the headless workflow. Review the [proposed commands and diagnostics](cli/commands.md) against the implementation. Snap payloads come in M4.
 - [ ] `linst-install`: verify the manifest's signature against the pinned key and every other file's hash, select backend and architecture, show the GTK dialog, install
 - [ ] Flatpak backend: `flatpak install --user --bundle`, uninstall (passing `--delete-data` only when no other copy of the app is installed in the user or system installation), is-installed
 - [ ] pkexec helper that accepts only its fixed operations and checks each target
 - [ ] First-run setup: install the `flatpak` package through the pkexec helper, then add Flathub to the user installation
-- [ ] `scripts/install.sh`: register the MIME type and the handler, make it the default app, install the polkit policy
+- [ ] In `scripts/install.sh`, register the `.linst` installer type and its default handler, register any shared launcher type and handler, update the desktop and MIME databases, and install the polkit policy. Reuse existing correct registrations on subsequent runs.
 - [ ] Headless mode (`linst-install --yes`) for the scripted tests
 
 ### M3 · ~/Applications and Trash (Debian)
 
 - [ ] Registry at `~/.local/share/linst/registry.json`, with install scope and pending or failed removals
-- [ ] Launcher writer for `~/Applications`, in the form chosen in M0, with the app's icon
+- [ ] Before creating a launcher on any desktop, register any required app-specific type and verify the launcher type and handler. If registration fails, report the failure and leave the launcher unpublished.
+- [ ] Write the launcher to `~/Applications` in the form chosen in M0, with the app's icon.
 - [ ] Watcher as a systemd user service, using a Gio file monitor on `~/Applications`
 - [ ] Treat a launcher as trashed only when the Trash holds a file with its install ID and a matching original path; a rename only updates the registry, and a launcher deleted outright asks first
 - [ ] Mark the app for removal and ask for confirmation in a notification that lists the app data and snapshots to be deleted and anything kept; warn when a snap is removed for every account
@@ -258,6 +274,10 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [ ] Governance through freedesktop.org
 - [ ] MIME standardisation as separate steps: shared-mime-info, IANA registration (most likely in the vendor tree), distro adoption
 - [ ] Why Snap options B and D were ruled out
+
+## Proposed follow-up after M5
+
+Consider [LINST Builder](gui/index.md) for a future M6. Its [graphical workflow](gui/workflow.md) would use the same saved projects, validation, signing and export operations as the CLI. Keep this proposal separate from the proof-of-concept completion criteria and describe its implementation status in the white paper.
 
 ## Testing plan
 
@@ -290,7 +310,7 @@ Testing runs in three layers: unit tests on every commit, scripted install tests
 | First-run backend setup completes | Not run | Not run | Not run |
 | App installs through the expected backend | Not run | Not run | Not run |
 | Launcher in `~/Applications` shows the app icon | Not run | Not run | Not run |
-| Double-clicking the launcher starts the app | Not run | Not run | Not run |
+| First double-click starts the app without refreshing or reopening the folder | Not run | Not run | Not run |
 | Trash plus confirmation removes the app and its app data | Not run | Not run | Not run |
 | Restoring the launcher from the Trash cancels the removal | Not run | Not run | Not run |
 | Renaming a launcher does not uninstall the app | Not run | Not run | Not run |

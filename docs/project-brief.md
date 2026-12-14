@@ -4,7 +4,7 @@ title: Project Brief
 
 # LINST project brief: decisions so far
 
-The decisions made so far for the LINST proof of concept, as of December 13, 2026. The [development plan](development-plan.md) turns them into milestones, tasks and tests.
+The decisions made so far for the LINST proof of concept, as of December 14, 2026. The [development plan](development-plan.md) turns them into milestones, tasks and tests.
 
 ## The idea
 
@@ -25,6 +25,7 @@ Repo description: "One file, one install experience on every Linux distro: the .
 |---|---|
 | File extension | `.linst` (Linux install). Checked: not in freedesktop shared-mime-info, no known conflicting use (Adobe's `.lnst` is a different spelling). |
 | File type (MIME) | `application/x-linst` for the proof of concept. The white paper treats inclusion in shared-mime-info, IANA registration (most likely under a vendor-tree name such as `application/vnd.linst`) and adoption by distros as separate steps. |
+| Registration order | On every supported distro and desktop, LINST registers the `.linst` installer type and handler during setup. It registers any shared launcher type and handler once during setup too. Before creating a launcher in `~/Applications`, LINST checks that its type and handler are ready, registering any required app-specific type first. |
 | Magic header | Recommended: fixed bytes at the start of every `.linst` file, so it is recognized even if renamed |
 | Language | Python |
 | Development machine | MacBook (Apple Silicon), arm64 VMs |
@@ -51,7 +52,7 @@ Repo description: "One file, one install experience on every Linux distro: the .
 
 ## Components to build
 1. **Spec:** extension, MIME type, magic header, manifest (name, icon, publisher, signature, payloads per backend and architecture), install/uninstall behaviour, Applications folder
-2. **Packer tool:** wraps an existing `.flatpak` bundle or Store snap (+ `.assert`) into a `.linst`
+2. **Packer tool** — A shared Python library wraps existing app builds into a signed `.linst`. The [packaging CLI](cli/index.md) is the first interface. The proposed [LINST Builder](gui/index.md) would use the same library and [editable project file](cli/project.md) after the proof of concept.
 3. **Install handler:** registered for `application/x-linst`; one dialog; checks the signature; picks backend and architecture
 4. **`~/Applications` + watcher:** one launcher icon per app LINST installs; trashing it and confirming removes the app and its app data through the right backend
 

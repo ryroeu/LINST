@@ -8,6 +8,18 @@ All LINST project documentation lives in this folder and is published with GitHu
 | [Development plan](development-plan.md) | Proof-of-concept milestones, open decisions, test matrix, desktop checklist and risks |
 | [Project brief](project-brief.md) | The idea, the decisions made so far, the components to build and what the white paper must cover |
 
+## Packaging tools for developers
+
+These design proposals follow one example app from existing builds to a signed `.linst` file. The commands and screens are still under design.
+
+| Guide | What it covers |
+| --- | --- |
+| [Packaging CLI](cli/index.md) | Build and verify Field Notes from a terminal or a release job |
+| [Command reference](cli/commands.md) | Proposed commands, options, diagnostics and exit statuses |
+| [Shared project file](cli/project.md) | Editable JSON example and what belongs in the signed manifest |
+| [LINST Builder](gui/index.md) | Graphical client, shared packaging library and acceptance checks |
+| [Builder workflow](gui/workflow.md) | Add builds, correct errors, preview install choices, export and copy an equivalent command |
+
 ## VM test results
 
 - [Debian 13 with Cinnamon](test-results/debian.md)

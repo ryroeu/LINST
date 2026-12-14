@@ -91,6 +91,14 @@ The [launcher script](../getting-started.md#compare-two-launcher-formats) printe
 
 **Completed comparison.** In `launcher-report(1).txt`, the tester selected **Cancel** for the desktop entry. The helper logged a single `mime` invocation at 16:06:29 UTC, matching the reported direct launch of the custom file without a prompt. Both extensions were visible. This test used the same icon for both files, so it leaves distinct per-app icons open.
 
+## M0 registration before launcher creation · 14 December 2026, 17:57 UTC
+
+**First display and first double-click passed.** In `launcher-report(2).txt`, the [registration-first v2 trial](../getting-started.md#register-the-type-before-creating-the-launcher) ran in `~/linst-launch.6PgFtw/Launchers` on Fedora 45 KDE under Wayland. The default handler was set at 17:57:37 UTC. The six-second wait ended at 17:57:43, when the script created `Probe.linstprobe` and verified `application/x-linst-probe` and `linst-probe.desktop`.
+
+Dolphin displayed the calculator icon from the start. The countdown began at 17:57:49 and the click cue appeared at 17:58:19. The first double-click opened **Opened** and the helper logged `2026-12-14T17:58:37.302486+00:00 mime`. The report does not timestamp the click itself.
+
+The earlier warning recurred during registration, `/usr/bin/xdg-mime: line 885: qtpaths: command not found`. It did not prevent registration checks or activation in either run. Its cause and any impact on other operations remain unverified.
+
 ## M0 home Trash comparison · 13 December 2026, 16:15 UTC
 
 **Same-path comparison passed.** In `trash-vczk7psf.txt`, the [Trash probe](../getting-started.md#match-a-file-to-its-trash-entry) matched two different installation markers to the same original `Launchers/Probe.linstprobe` path.
