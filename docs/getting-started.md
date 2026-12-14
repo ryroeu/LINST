@@ -257,9 +257,15 @@ Repeat on Fedora KDE and Ubuntu GNOME. The shared type icon tests one generic ic
 The [first Ubuntu trial](test-results/ubuntu.md) opened the custom launcher in an editor. The later success followed a manual GIO launch. For this repeat, give Files 30 seconds to pick up the registration before the first double-click. This interval is a test condition and does not establish a required delay.
 
 1. Save current work and reports outside the guest or take a separate snapshot of the current Ubuntu VM. Restore Ubuntu alone to `10-ready`.
-2. Copy `check-launchers.sh` into the guest home folder and run `bash "$HOME/check-launchers.sh"`. Start timing when the **Launchers** folder appears.
-3. At the first terminal prompt, type `Skipped for timed Ubuntu test` and press Enter. Leave `Probe.desktop` unopened. Watch the icon for `Probe.linstprobe` and note when it changes, if at all. Avoid reloading the folder or running `gio open`.
-4. At 30 seconds, double-click `Probe.linstprobe` once. Cancel any chooser. After the result appears or ten seconds pass, record the initial icon, any change and its timing, and what opened at the second terminal prompt. Save `launcher-report.txt` before further testing.
+2. Copy the updated [check-launchers.sh](../tests/vm/check-launchers.sh) into the guest home folder and run `bash "$HOME/check-launchers.sh" --timed`. Check for the heading `LINST M0 timed first click v1`. If asked to open **Desktop Probe**, stop and check the script version and command.
+3. When **Launchers** appears, note the initial icon on `Probe.linstprobe`. Press Enter in the terminal to start the 30-second countdown. Watch for any icon change. Leave **Desktop Probe** unopened and avoid reloading the folder or running `gio open`.
+4. At **NOW**, double-click `Probe.linstprobe` once. Cancel any chooser. After the result appears or ten seconds pass, answer the two terminal questions about the icon and what opened. Save the printed report or `launcher-report.txt` before further testing. The script timestamps the cue to click. The helper logs its own launch if invoked.
+
+### Reload the original Ubuntu folder
+
+If the timed trial opens the editor, close the document without saving. Keep the same **Launchers** tab open. Check the icon again before reloading. If it has already changed, skip the reload and record the change. Otherwise, press **Ctrl+R** once in Files and record the icon after the reload. Double-click `Probe.linstprobe` once and record what opens. Avoid running `gio open` or changing the default handler during this comparison.
+
+Check `launches.txt` in the folder containing `launcher-report.txt` for a new `mime` entry. The original report only covers the first click. If the editor opens again, continue with the checks below.
 
 ### Check a launcher that opened in an editor
 

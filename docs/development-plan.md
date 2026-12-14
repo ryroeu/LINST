@@ -163,7 +163,10 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [x] [Compare launcher formats in Nemo](test-results/debian.md). Both showed the calculator icon and opened the test folder without prompts.
 - [x] [Compare launcher formats in Dolphin](test-results/fedora.md). The desktop entry prompted for a choice. The custom launcher opened directly.
 - [x] [Compare launcher formats in GNOME Files](test-results/ubuntu.md). Both files opened in the editor initially. The custom launcher showed the calculator icon and opened the target on retry after a direct GIO launch.
-- [ ] Repeat the Ubuntu first-click test from a clean snapshot with a timed delay and no intervening `gio open`. Record when the icon appears and which application opens.
+- [x] [Repeat the Ubuntu first-click test](test-results/ubuntu.md) from `10-ready` without an intervening `gio open`. The click cue came 73 seconds after verification. The text icon persisted, the editor opened and the helper logged no launch.
+- [x] [Check the Ubuntu icon before reloading](test-results/ubuntu.md). The calculator icon was already visible on returning to the folder.
+- [x] [Retry the Ubuntu probe after the icon changed](test-results/ubuntu.md). The same file opened **Opened** with no manual reload or direct GIO launch reported.
+- [ ] Check the timed Ubuntu trial's `launches.txt` for the retry's `mime` entry.
 - [x] [Verify distinct per-file icons in GNOME Files](test-results/ubuntu.md). Both custom SVGs appeared alongside the default calculator icon for the same file type.
 - [x] [Compare per-file icons in Dolphin](test-results/fedora.md). GIO stored both custom icons. All three files showed the calculator even after refresh.
 - [x] [Verify distinct per-file icons in Nemo](test-results/debian.md). Both SVGs appeared alongside the default calculator icon.

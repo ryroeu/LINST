@@ -184,7 +184,17 @@ Change 7 recorded the requested GIMP refresh. Its tasks downloaded revision 564,
 
 **Repeat double-click in Files passed.** In `icon.jpg`, `Probe.linstprobe` shows the calculator icon while `Probe.desktop` retains the gear. The tester confirmed that double-clicking the custom file opened **Opened**. A fresh read of `launches.txt` showed a second entry, `2026-12-13T16:46:34.674171+00:00 mime`, distinct from the earlier terminal launch.
 
-The custom launcher opened its target on all three desktops, with a first-attempt failure on Ubuntu. A clean Ubuntu trial without an intervening `gio open` would help isolate the effect of elapsed time. This run alone cannot establish what caused Files to pick up the association.
+The custom launcher opened its target on all three desktops, with a first-attempt failure on Ubuntu. This run alone cannot establish what caused Files to pick up the association.
+
+## M0 timed first click · 14 December 2026, 16:25 UTC
+
+**The editor opening reproduced.** After restoring Ubuntu to `10-ready`, the [timed test](../getting-started.md#repeat-the-first-click-in-ubuntu-files) ran under GNOME on Wayland in `~/linst-launch.3oAN3m/Launchers`. The script verified `application/x-linst-probe` and `linst-probe.desktop` at 16:25:51 UTC. The countdown started at 16:26:34 and prompted the tester to click at 16:27:04, 73 seconds after verification. The script recorded the cue time only.
+
+The text document icon remained unchanged through the countdown. Double-clicking `Probe.linstprobe` opened the default text editor. The report contained no helper launch.
+
+**On returning to Launchers**, the tester saw the calculator icon on `Probe.linstprobe` before the planned manual reload.
+
+**The second double-click opened the expected folder.** The tester confirmed that the same file opened **Opened**. No manual refresh or direct `gio open` was reported between attempts. The original report ended before this retry. A fresh read of `launches.txt` can establish when the helper ran. The timing and trigger of the icon change remain unknown.
 
 ## M0 home Trash comparison · 13 December 2026, 16:50 UTC
 
