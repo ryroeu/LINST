@@ -477,6 +477,20 @@ The script checks the v1 helper's digest, registration and both probes. It backs
 
 **Second run with identity recorded before renaming.** Close the test document. Run the same command again with Orbit still in place. At **READY**, leave the terminal waiting. For this run, rename `Orbit.blue.linstprobe` back to `Circle.blue.linstprobe` in Dolphin before double-clicking. Stop if asked to replace a file. Double-click the renamed Circle once, then press Enter in the terminal after the result appears or ten seconds pass. Check for a fresh entry mapping `Circle.blue.linstprobe` to `Circle-result.txt`, the matching document and confirmation that v1 was restored. This returns the sample to the filename accepted by v1.
 
+### Measure launcher registration cost
+
+The [launcher proposal](launcher-architecture.md) keeps one handler and considers one additional MIME type per app on Dolphin. Use the existing Fedora KDE guest. No snapshot rollback or previous probe registration is needed.
+
+Save [check-launcher-types.sh](../tests/vm/check-launcher-types.sh) in the guest home folder and run as the regular user.
+
+```bash
+bash "$HOME/check-launcher-types.sh"
+```
+
+The probe builds synthetic MIME and desktop databases under a temporary home. It leaves one report in your normal home folder and makes no live desktop registrations. It compares 0, 1, 10, 50 and 100 additional types, then removes one and finally all app-specific types. A shared type and an independent control must remain intact. Share the complete output, including any warnings.
+
+Compare first rebuild times, medians of three further rebuilds, file counts and logical bytes. Each sample app uses a tiny SVG. These measurements cover the two database tools and test files only. A passing result still requires a separate live Dolphin check for cache updates, icon persistence and launch behavior after cleanup.
+
 ### Compare authorization prompts
 
 From a normal desktop terminal, run each block separately. Test cancellation on both paths before testing approval so a cached approval is less likely to affect the cancellation checks. Both probes only ask for the effective user ID.

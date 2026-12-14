@@ -6,6 +6,7 @@ All LINST project documentation lives in this folder and is published with GitHu
 | --- | --- |
 | [Getting started in VMware Fusion](getting-started.md) | Clean snapshots, guest setup, the Mac development workflow and the M0 experiments |
 | [Development plan](development-plan.md) | Proof-of-concept milestones, open decisions, test matrix, desktop checklist and risks |
+| [Launcher architecture](launcher-architecture.md) | Proposed launcher format, desktop icon strategies, ownership and cleanup tests |
 | [Project brief](project-brief.md) | The idea, the decisions made so far, the components to build and what the white paper must cover |
 
 ## Packaging tools for developers
