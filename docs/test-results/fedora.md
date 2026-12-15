@@ -171,6 +171,146 @@ The first run recorded the file's device and inode after it had already been ren
 
 This verifies a rename within the same folder on this guest. The LINST watcher and registry were outside the scope of both runs.
 
+## M0 launcher type cost · 14 December 2026, 20:53 UTC
+
+**Isolated registration and cleanup passed.** The screenshot `check_launcher_types.jpg` shows the [type cost probe](../getting-started.md#measure-launcher-registration-cost) on Fedora 45 Workstation, aarch64, KDE. The report was `~/linst-type-cost.5chRYB`. Each rebuild ran the MIME and desktop database tools once each. The median covers three additional runs at that size.
+
+| App-specific types | Initial rebuild (ms) | Median repeat (ms) | Data files | Logical bytes |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 3.6 | 1.5 | 19 | 2,774 |
+| 1 | 1.8 | 1.3 | 21 | 3,894 |
+| 10 | 1.5 | 1.7 | 39 | 13,974 |
+| 50 | 2.1 | 2.0 | 119 | 58,294 |
+| 100 | 3.2 | 4.3 | 219 | 113,694 |
+| 99 | 3.1 | 3.0 | 217 | 112,586 |
+| 0 | 1.9 | 1.7 | 19 | 2,774 |
+
+At 100 types, the synthetic tree added 200 files and 110,920 logical bytes (about 108.3 KiB) over baseline. Removing one type and then the other 99 preserved the shared handler and the independent control. File count and logical size returned to baseline.
+
+The sample used tiny SVGs. Logical bytes exclude filesystem allocation overhead. This test measured two database rebuilds in a temporary tree. It did not time the live KDE cache, render icons, measure app startup or establish how Dolphin handles a removed type.
+
+## M0 live Dolphin cleanup · 14 December 2026, 20:59 UTC
+
+**Both initial launches passed. Version 1 skipped selective removal.** In `~/linst-live-z05ahm57/cleanup-report.txt`, Dolphin 26.12.0 opened **Opened-Circle** and **Opened-Diamond** as reported by the tester. The helper recorded Circle at 20:59:44 UTC and Diamond at 21:00:51 UTC. The report did not describe the visible icons.
+
+Version 1 expected only Circle at its first prompt. It received both launches together and went directly to final cleanup. It removed its temporary registration sources and test icons, and all three cache commands succeeded. Neither launch tells us whether Diamond still works after removing Circle alone.
+
+## M0 live Dolphin cleanup v2 · 14 December 2026, 21:06 UTC
+
+**Selective removal passed for the surviving launcher. Dolphin still displayed the removed type’s icon.** The [v2 test](../getting-started.md#check-live-dolphin-cleanup) ran on Dolphin 26.12.0. The report was `~/linst-live-88kjypsb/cleanup-report.txt`.
+
+Before removal, GIO reported separate types and icon names with one default handler, `linst-m0-live-90a9d1c2.desktop`. The helper recorded Circle at 21:07:05 UTC and Diamond at 21:07:09 UTC. The first typed observation ends mid-sentence, so the initial appearance of both icons cannot be established from this report alone.
+
+| Sample after Circle’s registration was removed | GIO result | Dolphin observation |
+| --- | --- | --- |
+| `Circle.253b0f.linstapp` | `text/plain` with a text icon. The former Circle type had no default application. | The Circle icon was still visible. The test did not attempt to open it. |
+| `Diamond.06d6ea.linstapp` | The Diamond type, icon name and shared default handler remained. | The Diamond icon was visible and **Opened-Diamond** opened. The helper recorded one fresh Diamond launch at 21:10:38 UTC. |
+
+Final cleanup removed the temporary registration sources and test icons. All three cache commands succeeded. The script left both sample files in place. The test did not install a shared fallback type or uninstall an application.
+
+**Final visual check passed.** The tester confirmed both samples displayed text icons after cleanup. The screenshot `icon_check.jpg` identifies the same `linst-live-88kjypsb/Launchers` folder and shows the compound names wrapping onto a second line. The observation does not establish when the icons changed or whether F5 was necessary. No final GIO query was recorded for the state after both registrations were removed.
+
+## M0 isolated launcher cleanup retry · 14 December 2026
+
+**All three interruption cases passed.** The Fedora KDE screenshot `launcher_retry.jpg` shows the [isolated retry probe](../getting-started.md#test-interrupted-launcher-cleanup) completing each retry and repeat. The script checked Circle’s state on disk before replaying the pending request.
+
+| Worker stopped | Circle’s state at interruption | Retry and repeat |
+| --- | --- | --- |
+| After replacing the XML definition | Both generated databases still listed Circle and its icon file remained. | Passed |
+| Between database rebuilds | The MIME glob was gone. The application cache still listed Circle and its icon file remained. | Passed |
+| After removing the icon | Both database entries and the icon file were gone. The request was still pending. | Passed |
+
+Each replay left Circle’s app-specific registration and icon absent while preserving Diamond’s mapping and icon, the shared launcher type and handler, and an unrelated handler. The probe removed its temporary directories. This result covers the guest’s database tools in isolated directories. The [live Dolphin retry](../getting-started.md#test-recovery-in-dolphin), recovery of LINST’s own records and a power loss are separate tests.
+
+## M0 live Dolphin retry · 14 December 2026, 21:26 UTC
+
+**Live recovery passed with the supervisor running.** The [live retry probe](../getting-started.md#test-recovery-in-dolphin) ran on Dolphin 26.12.0. The report was `~/linst-live-tmz8aes3/cleanup-report.txt` (uploaded as `cleanup-report(2).txt`). The tester saw both icons and opened **Opened-Circle** and **Opened-Diamond**. The helper logged those launches at 21:26:43 and 21:26:51 UTC.
+
+| Phase | Circle filename pattern | Circle handler association | Diamond pattern and association |
+| --- | --- | --- | --- |
+| Baseline | Present | Present | Both present |
+| Worker exited with the expected status 73 | Absent | Present | Both present |
+| Retry | Absent | Absent | Both present |
+| Repeat | Absent | Absent | Both present |
+
+The worker stopped between the MIME and desktop database rebuilds. The supervisor detected the inconsistent state, reapplied the pending cleanup twice and verified the mappings and icon files each time. GIO then reported `text/plain` for Circle and no default application for its old type. Dolphin still showed both shapes. Diamond retained its type, icon and shared handler. The tester opened **Opened-Diamond** again, matching a single new Diamond record at 21:28:16 UTC. Final cleanup removed the temporary registration sources and icon files, and all three cache commands succeeded.
+
+This run exercised two temporary folder targets with app-specific types. The shared fallback type, real application removal and recovery after losing the supervisor or restarting the VM remain untested here.
+
+## M0 extended attributes in Dolphin
+
+**14 December 2026 · Attribute read-back passed. Distinct icons failed.** The [extended attribute probe](../../tests/vm/check-dolphin-xattr.py) created five files with identical contents in a fresh folder. It set `user.mime_type` on two files before opening the folder in Dolphin 26.12.0. The tester confirmed that all three launchers displayed the same generic icon.
+
+| Launcher | Verified `user.mime_type` | Dolphin icon |
+| --- | --- | --- |
+| `Control.linstapp` | Absent | Generic |
+| `GIMP.linstapp` | `application/pdf` | Generic |
+| `Inkscape.linstapp` | `application/zip` | Generic |
+
+The untagged references were `Reference-GIMP.pdf` and `Reference-Inkscape.zip`. Their appearance was not separately confirmed. The terminal capture confirms removal of the temporary folder. The probe changed no MIME registrations or defaults.
+
+On this guest, setting the attribute alone did not produce distinct icons. This trial did not test activation, a registered shared `*.linstapp` rule or custom app-specific types. Evidence includes the Dolphin and Konsole captures from 22.45.23 and 22.48.22, respectively, and the tester’s visual confirmation.
+
+## M0 exact filenames in Dolphin
+
+**14 December 2026 · Orbit opened the correct target but showed the fallback icon.** The first [exact filename trial](../getting-started.md#test-exact-launcher-filenames-in-dolphin) ran on Dolphin 26.12.0. The report was `~/linst-live-szewrybv/filename-report.txt`.
+
+| Stage | GIO result | Dolphin and helper observations |
+| --- | --- | --- |
+| Initial view | Circle and Diamond matched distinct literal rules. Control matched the shared `*.linstapp` rule. All three types used one handler. | All three helper targets were recorded. The tester reported the icons remained the same without identifying each initial shape. |
+| Circle renamed to Orbit | The original file and marker survived. Before updating the rule, Orbit matched Control. | The probe waited for manual confirmation of the rename. |
+| Rule updated to Orbit | Orbit matched Circle again. Diamond and Control retained their types. | Orbit displayed Control’s green square and opened **Opened-Circle**. |
+
+Version 1 required exactly one new Circle record and reported a missing launch for any other count. The log actually contains two Circle records at 22:42:47 and 22:43:20 UTC. The report establishes the correct target but cannot establish how many user actions caused those records. Cleanup removed the temporary registration sources and icon files. All cache commands succeeded.
+
+### Exact filenames v2 · 15 December 2026, 00:08 UTC
+
+**Initial icons and target resolution passed. Orbit displayed the correct icon after a manual reload.** The report `~/linst-live-4dygar4p/filename-report.txt` (uploaded as `filename-report(1).txt`) records Dolphin 26.12.0 and three distinct initial icons with plain filenames.
+
+| Stage | Result |
+| --- | --- |
+| Initial view | Circle was blue, Diamond orange and Control green. All three types used the same handler. |
+| Rename to Orbit | The original file and marker survived. GIO matched the shared fallback before the new rule was registered. |
+| Updated rule, before reload | GIO reported Circle’s type and icon for Orbit. Dolphin still showed the green fallback square. |
+| After **View → Reload** | The tester saw the blue circle. Folder re-entry was unnecessary. |
+| Open Orbit | The tester saw **Opened-Circle**. The helper logged `Orbit.linstapp Circle` at 00:12:36, 00:12:48 and 00:13:08 UTC. |
+
+The three records agree on the target. The report cannot establish how many user actions caused them. Cleanup removed the temporary registration sources and test icons, and all cache commands succeeded.
+
+The manual reload test establishes that the new rule can produce the correct icon. It does not show automatic recovery or identify the cause of the stale view. The next run tested one notification for Orbit while leaving the folder open.
+
+## M0 Dolphin rename notification
+
+**15 December 2026, 00:19 UTC · Orbit stayed green. One launch reached the correct target.** The [notification trial](../getting-started.md#test-a-kde-file-change-notification) used Dolphin 26.12.0. The report was `~/linst-live-1g163mi5/filename-report.txt` (uploaded as `filename-report(2).txt`).
+
+The tester confirmed all three initial icons. Orbit retained Circle’s file identity and marker. Before the rule update GIO matched the shared fallback. After the update GIO matched Circle again. The tester saw the green square both before and after the probe sent `org.kde.KDirNotify.FilesChanged` for Orbit at 00:19:58 UTC. The send command exited successfully. The report cannot establish whether Dolphin received or processed the signal.
+
+The modification time, file identity and contents stayed unchanged. The tester saw **Opened-Circle** and the helper logged exactly one `Orbit.linstapp Circle` record at 00:20:25 UTC. Final cleanup removed the temporary registration sources and test icons. All three cache commands succeeded.
+
+**Repeat at 00:25 UTC.** `filename-report(3).txt` from `~/linst-live-sv7g5wmd/` also identifies itself as `LINST M0 Dolphin rename notification v1`. All three initial icons matched. GIO picked up the updated Circle rule, but Orbit stayed green before and after the signal. The file identity, modification time and contents stayed unchanged. The tester saw **Opened-Circle**. The helper logged two matching launches at 00:28:03 and 00:28:38 UTC. The report cannot establish how many double-clicks occurred. Cleanup succeeded.
+
+Neither notification run refreshed the visible icon.
+
+## M0 Dolphin rename timestamp
+
+**15 December 2026, 00:37 UTC · First trial passed.** Dolphin 26.12.0, `--touch` v1, `~/linst-live-qk7ma36c/filename-report.txt` (uploaded as `filename-report(4).txt`). All three initial icons matched. The rename preserved the original Circle file and marker. GIO matched the fallback for Orbit, then reported the Circle type and icon after the rule update.
+
+| Checkpoint in the open folder | Reported Orbit icon |
+| --- | --- |
+| First check after the rule update | Green square |
+| After a further three-second wait with the file unchanged | Green square |
+| First check after the probe updated the modification time at 00:39:56 UTC | Blue circle |
+
+The probe preserved file identity and contents and sent no explicit KDE notification. The tester saw **Opened-Circle**. The helper logged one `Orbit.linstapp Circle` launch at 00:40:22 UTC. Cleanup removed the temporary registration sources and test icons. All three cache commands succeeded.
+
+The first run establishes the order of the observations. It leaves open whether Dolphin would have refreshed on its own. [Repeat with 30 seconds of unchanged time](../getting-started.md#test-an-orbit-timestamp-change) before deciding whether to use this behavior in the prototype.
+
+## M0 SQLite registry
+
+**14 December 2026 · All 14 tests passed.** The [registry check](../getting-started.md#check-the-sqlite-registry) ran with `python3 ~/check-registry.pyz` on Fedora Linux 45 Workstation Edition (`aarch64`), Python 3.15.2 and SQLite 3.54.1. The terminal capture `Screenshot 2026-12-14 at 23.59.30.jpg` shows the v1 suite finishing with `OK`.
+
+The tests reopened pending changes after an abrupt worker exit, rejected stale writes, rolled back a conflicting rename and preserved ownership through failed cleanup. They used synthetic Flatpak and Snap records in temporary databases. The live watcher, package managers and Dolphin icon rendering were outside this check.
+
 ## M0 authorization prompts · 13 December 2026
 
 **Desktop terminal, first cancellation trial.** The tester confirmed that the graphical prompt appeared. In `auth_prompt.jpg`, KDE's **Authentication Required** dialog requests permission to run `/usr/bin/id -u` as the superuser and offers **OK** and **Cancel**. The terminal capture in `auth_test_result.jpg` shows “Error executing command as another user: Not authorized” and `Desktop exit=127`. No numeric user ID appeared.

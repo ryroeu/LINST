@@ -271,6 +271,12 @@ All three desktops reproduced the same case. The original path was missing and a
 
 In `icons.jpg`, GNOME Files displayed a blue circle for `Circle.linstprobe`, a calculator for `Control.linstprobe` and an orange diamond for `Diamond.linstprobe`. The folder name matches the report. The screenshot confirms that Files displayed distinct icons for files of the same type. The time it took for the icons to appear was not measured.
 
+## M0 SQLite registry
+
+**15 December 2026 · All 14 tests passed.** The [registry check](../getting-started.md#check-the-sqlite-registry) ran with `python3 ~/check-registry.pyz` on Ubuntu 26.10 (`aarch64`), Python 3.14.8 and SQLite 3.53.4. The capture `Screenshot 2026-12-15 at 01.01.41.jpg` shows a successful status for each of the 14 tests.
+
+This completes the [three-guest registry comparison](../registry.md#verification). The suite used synthetic installation records and temporary databases. It exercised interrupted rename and cleanup recovery, stale writes and ownership transitions. It did not invoke snapd or exercise GNOME Files or a live watcher.
+
 ## M0 authorization prompts · 14 December 2026
 
 **Desktop terminal cancellation trial.** The [ID check](../getting-started.md#compare-authorization-prompts) reported `Caller UID=1000`, `Error executing command as another user: Request dismissed` and `Desktop exit=126`.

@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local LINST registry and SQLite sidecars
+linst.db
+linst.db-*

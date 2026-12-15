@@ -1,0 +1,71 @@
+---
+title: SQLite installation registry
+---
+
+# LINST installation registry
+
+**Decision · 14 December 2026.** LINST stores local installation records in one SQLite database per user. The default path is `~/.local/share/linst/linst.db`. An absolute `XDG_DATA_HOME` moves it to `$XDG_DATA_HOME/linst/linst.db`. The portable package still contains a signed JSON manifest. The registry stays on the machine.
+
+The [Python registry](../src/linst/applications/registry.py) uses `sqlite3`. It needs no database server. The installer, launcher handler, watcher and `linst-unmanage` will share this module. The current prototype implements storage and state transitions. Desktop, confirmation and backend integration remain separate milestones.
+
+## What a row means
+
+A row records an installation that LINST performed. Each new install gets a fresh UUID. Renames and normal backend updates preserve it. The registry records LINST’s management decisions. Flatpak and snapd still report what is installed.
+
+| Fields | Purpose |
+| --- | --- |
+| `install_id`, `app_id` | Identify this installation and the product it belongs to. The launcher carries the install ID. |
+| `display_name`, `version` | Show the app name and last verified version. Updates can change the version without changing identity. |
+| `backend`, `scope`, `target`, `store_id` | Store the full Flatpak ref for the user installation or the system Snap name and Store ID. A system Snap can affect every account even though the registry belongs to one user. |
+| `launcher`, `icon_key`, `mime_type` | Record the filename directly under `~/Applications`, the local icon reference and the intended file type. |
+| `desktop_pending`, `revision` | Track unfinished desktop updates. Every mutation advances the revision so an old result cannot overwrite a newer decision. |
+| `phase`, `snapshot_ids`, `last_error` | Track removal or unmanagement, the exact Snap snapshot set IDs covered by confirmation and any failure requiring review. |
+
+The initial schema uses one table. Its unique constraints prevent two records from claiming the same launcher filename or backend target in the same scope. A conflict requires review. It never replaces another record.
+
+## Rename and recovery
+
+Suppose a user renames `Circle.linstapp` to `Orbit.linstapp`.
+
+1. The watcher must verify that the original managed launcher moved and that its install ID is unambiguous. A filename match alone is insufficient.
+2. One SQL update records `Orbit.linstapp`, sets `desktop_pending` and advances the revision. The install ID and backend target stay the same.
+3. After the write commits, the desktop adapter can rebuild LINST’s desired registrations from the current records. Regenerating the full set lets it remove obsolete rules even if the old filename is no longer available. Preserve unrelated registrations and user choices.
+4. After verification, clear the pending flag for that revision. If another rename intervened, reload the current record and reconcile again. A failed operation stays visible on restart.
+
+SQLite covers database writes. Filesystem changes, backend commands, MIME updates and what Dolphin displays happen separately. The [Dolphin trial](test-results/fedora.md#m0-exact-filenames-in-dolphin) demonstrated why icon rendering needs its own check. The registry does not force Dolphin to repaint.
+
+## Ownership and cleanup
+
+Only confirmed deletion through LINST and explicit `linst-unmanage` can end ownership.
+
+| Phase | Meaning and allowed next steps |
+| --- | --- |
+| `managed` | The installation belongs to LINST. A verified Trash match can open a removal request. |
+| `requested` | Await explicit confirmation. Restoration or cancellation returns to `managed`. Dismissing a notification, emptying Trash or restarting leaves the request pending. |
+| `purging` | The user confirmed the removal scope. Recheck backend identity, scope, shared data and snapshot targets before acting. Record verified backend removal before continuing to cleanup. |
+| `cleanup` | Retain the record while eligible app data, confirmed snapshots or LINST metadata still require cleanup. Delete the record only after verifying completion. |
+| `unmanaging` | The user explicitly chose to end management. Supersede any pending purge work. Remove only LINST metadata and the launcher, then finish the record. Preserve the app and all remaining user data and snapshots. |
+
+A failure records an error and retains the phase. On restart, recheck external state before offering a retry. A missing backend installation or an identity mismatch never authorizes deleting a record, adopting an app or purging a replacement. A newly discovered snapshot requires fresh confirmation. The [purge rules](project-brief.md#decisions) still apply.
+
+## Integration boundaries
+
+- Only initial setup opts into creating a database. Open the existing registry for normal work. Stop and report missing, corrupt, unrecognized or newer databases. Never silently reset one or infer ownership from a backend inventory.
+- Use the user’s account. The prototype creates a private directory (`0700`) and database (`0600`). Schema version 1 uses SQLite application ID `LNST` and `user_version`. Introduce explicit migrations before changing the schema.
+- The storage methods record decisions. The caller must collect confirmation, validate evidence and verify external effects. A user-writable record cannot authorize a privileged operation. The helper must check its own targets.
+- Use short writes. Recheck the revision before external work and serialize operations on the same target. Revision checks protect database changes but cannot interrupt a backend operation already in progress.
+- Before integrating installation, cover the gap between starting a backend installation and recording its verified result. An interrupted install must lead to review if its origin cannot be proved.
+
+## Verification
+
+The same 14 registry tests passed on all three arm64 guests on 14–15 December 2026.
+
+| Guest | Python | SQLite | Passed |
+| --- | --- | --- | --- |
+| [Debian 13 Cinnamon](test-results/debian.md#m0-sqlite-registry) | 3.13.5 | 3.46.1 | 14/14 |
+| [Fedora 45 Workstation with KDE](test-results/fedora.md#m0-sqlite-registry) | 3.15.2 | 3.54.1 | 14/14 |
+| [Ubuntu 26.10 GNOME](test-results/ubuntu.md#m0-sqlite-registry) | 3.14.8 | 3.53.4 | 14/14 |
+
+Run the [registry tests](../tests/unit/test_registry.py) in a checkout with `PYTHONPATH=src python3 -m unittest discover -s tests/unit`. The [VM check](getting-started.md#check-the-sqlite-registry) runs the same tests without installing development tools. They use synthetic identities and temporary databases. Live installations, the watcher, desktop caches and power-loss recovery require separate tests.
+
+[Python sqlite3](https://docs.python.org/3/library/sqlite3.html) · [SQLite transactions](https://www.sqlite.org/lang_transaction.html)

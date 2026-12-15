@@ -4,7 +4,7 @@ title: Development Plan
 
 # LINST proof of concept: development plan
 
-Last updated December 14, 2026
+Last updated December 15, 2026
 
 ## Purpose and success criteria
 
@@ -57,7 +57,7 @@ The PoC builds the four components in the [project brief](project-brief.md) and 
 
 ## Open decisions
 
-Nine choices are still open. Each has a recommended default, so work can start now; settle each one by the milestone shown. The first three were left open in the brief; the rest came up while planning and in reviews of this plan. Two rules are settled, as defined in the [project brief](project-brief.md#decisions): uninstalling an app always purges its app data, and only a deletion through LINST, or `linst-unmanage`, ends LINST's ownership of an app it installed.
+The table tracks open choices and their milestones. The [project brief](project-brief.md#decisions) records the settled rules for SQLite storage, ownership and purging eligible app data.
 
 | Decision | Options | Recommendation | Settle by |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ Nine choices are still open. Each has a recommended default, so work can start n
 | Manifest format | JSON · TOML · desktop-entry keyfile | JSON with a JSON Schema. The standard library reads and writes it, and nested payload lists fit badly in keyfile format. | M1 |
 | How the `.linst` is signed, and how publishers are trusted | GPG · Ed25519 · Sigstore | The manifest is the signed object: an Ed25519 detached signature covers its bytes exactly as stored and is checked separately. The manifest (`manifest.json`) and its signature (`manifest.json.sig`) are required files with fixed names and are left out of the hash list. The manifest holds a SHA-256 for every other file in the archive, including the `.assert`; any file it doesn't list, and any duplicate name, is rejected. Uses `python3-cryptography`. For the PoC, a test key is pinned when LINST is set up and the dialog labels it "LINST test signer" rather than showing a publisher name. Backend verification (snapd's check of the assertion, or a Flatpak bundle signature) appears on its own line; a rebuilt Flatpak bundle may carry no Flathub signature, so the dialog must not imply that Flathub verified it. | M1 |
 | What a launcher in `~/Applications` is | Desktop entry, local link or LINST data file | [Proposed architecture](launcher-architecture.md) uses a non-executable data file and one registry-backed handler. Use per-file icons on Nemo and Files. Evaluate the extra suffix, registration cost and cleanup of per-app types on Dolphin. | M0 |
-| What trashing a launcher does | Uninstall at once · mark for removal and confirm | Mark for removal. Each launcher carries a unique install ID, and LINST acts only when the Trash holds that launcher: its install ID plus a Trash info entry with the matching original path ([Trash specification](https://specifications.freedesktop.org/trash/latest/)), so an older launcher trashed from the same place can't trigger it. A rename inside `~/Applications` only updates the registry, and a launcher deleted outright asks first. Only an explicit LINST confirmation deletes anything; emptying the Trash leaves the request pending, and restoring the launcher cancels it. | M3 |
+| What trashing a launcher does | Uninstall at once · mark for removal and confirm | Mark for removal. Each launcher carries a unique install ID, and LINST acts only when the Trash holds that launcher: its install ID plus a Trash info entry with the matching original path ([Trash specification](https://specifications.freedesktop.org/trash/latest/)), so an older launcher trashed from the same place can't trigger it. A verified rename updates the registry and queues any required desktop changes. A launcher deleted outright asks first. Only an explicit LINST confirmation deletes anything; emptying the Trash leaves the request pending, and restoring the launcher cancels it. | M3 |
 | Which installs LINST may remove | Any app with a launcher · only apps LINST installed | Only apps LINST installed; an app that was already installed before LINST isn't LINST's to remove. The registry records the backend, the Flatpak ref and installation or the snap's name and Store ID, and the install scope. Those identifiers stay the same across updates. **Decided:** LINST owns only the apps it installs. Ownership ends only when the app is deleted through LINST, or when you run `linst-unmanage <app>`. Installs made with other tools are never LINST's, and nothing they do changes LINST's ownership. Snaps are system-wide, so the confirmation warns that removing one removes it for every account on the machine. | Decided |
 | Dialog toolkit | GTK 4 via PyGObject · Qt via PySide6 · Tk | GTK 4 via PyGObject: one dialog on all three desktops, and the same library gives file monitoring, MIME lookup and notifications. | M2 |
 | Where installed apps get updates | Bundle only · Flathub and the Snap Store | [Debian](test-results/debian.md) verified a user-requested signed Flathub update after a local bundle install. On [Ubuntu](test-results/ubuntu.md), automatic, manual and amend trials all updated Store-asserted GIMP from 553 to 564. Leave updates to the backend. Removal after an update remains a separate check. | M0 |
@@ -86,7 +86,7 @@ The packer turns existing builds into one signed `.linst`. On double-click the h
 
 **Privileges.** Flatpak installs go to the user installation (`--user`), so they need no password. Root-only steps run through one pkexec helper that accepts only `snap ack`, `snap install`, `snap remove --purge`, `snap forget <set-id> <snap>` and installing the `flatpak` package, and checks each target. Authorization prompts appear in the desktop session; a cancelled or failed prompt leaves the request pending or failed in the registry rather than half done.
 
-**State.** A registry at `~/.local/share/linst/registry.json` records each app LINST installed: its backend, its Flatpak ref and installation or its snap's name and Store ID, its install scope, its launcher path, a unique install ID also written into the launcher, any pending or failed removal, and any cleanup still to finish. The watcher reads it to know what it may uninstall.
+**Local state.** The [SQLite registry](registry.md) defaults to `~/.local/share/linst/linst.db`. The installer, watcher, launcher handler and `linst-unmanage` will share one Python storage module. Record the install ID, backend identity and scope, launcher and icon mapping, confirmed snapshot targets and unfinished work. A revision check prevents a stale event from completing a newer operation. Verify external changes separately before marking work complete. Keep the signed package manifest in JSON.
 
 **Ending ownership by hand.** `linst-unmanage <app>` is the one manual way to end LINST's ownership, for unusual cases. It asks for confirmation in the terminal, closes any pending removal or cleanup, and deletes the app's launcher and registry entry. The app, its data and its snapshots are left untouched. It needs no root, because the registry belongs to the user.
 
@@ -156,6 +156,10 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 ### M0 · Environment and spikes
 
 - [ ] Create the three arm64 VMs (Debian 13 with Cinnamon, Fedora KDE Plasma Desktop 45, Ubuntu 26.10), snapshot each clean install, and record each image and package versions
+- [x] Build the [SQLite registry prototype](registry.md) and test isolated state transitions, stale writes and interrupted rename recovery on the development host.
+- [x] [Run the registry suite on Fedora](test-results/fedora.md#m0-sqlite-registry). All 14 tests passed with Python 3.15.2 and SQLite 3.54.1.
+- [x] [Run the registry suite on Debian](test-results/debian.md#m0-sqlite-registry). All 14 tests passed with Python 3.13.5 and SQLite 3.46.1.
+- [x] [Run the registry suite on Ubuntu](test-results/ubuntu.md#m0-sqlite-registry). All 14 tests passed with Python 3.14.8 and SQLite 3.53.4.
 - [ ] Scaffold the repo to the layout above, with pytest, ruff and GitHub Actions running the unit tests
 - [x] Build the exact GIMP ref on [Fedora](test-results/fedora.md) with `flatpak build-bundle`, `--repo-url` and `--runtime-repo`. Install the bundle on Debian and [verify the signed Flathub update, origin and signing key](test-results/debian.md).
 - [x] [Repeat the install](test-results/debian.md) from Debian's clean `10-ready` snapshot without a pre-existing user remote.
@@ -196,8 +200,20 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [x] [Open the renamed Fedora probe](test-results/fedora.md) using a temporary handler. Orbit opened the Circle document and the script restored the original handler.
 - [x] [Rename the file after the temporary handler records its identity](test-results/fedora.md). Circle opened the matching document and the script restored the original handler.
 - [x] [Compare launcher designs](launcher-architecture.md) against the desktop, rename and Trash results.
-- [ ] [Measure registration cleanup and the cost of one type per app](getting-started.md#measure-launcher-registration-cost) before choosing the Dolphin icon strategy.
-- [ ] On Dolphin, verify cleanup with two independent targets. Remove one type, check the surviving icon and launch, then test interrupted cleanup and retry. Review the visible suffix before adopting it.
+- [x] [Measure isolated registration cost and cleanup on Fedora](test-results/fedora.md). At 100 types the repeat median was 4.3 ms. Both cleanup steps passed and the final counts matched baseline.
+- [x] [Verify both initial folder launches in Dolphin](test-results/fedora.md). Circle and Diamond opened their respective folders. The v1 script removed its temporary registrations on exit.
+- [x] [Verify selective removal in Dolphin](test-results/fedora.md). Diamond displayed its icon and opened its target again. GIO classified Circle as plain text while Dolphin still showed its old icon.
+- [x] [Check the two remaining sample icons after final cleanup](test-results/fedora.md). Both displayed text icons in Dolphin. The timing of the change is unknown.
+- [x] [Test interrupted cleanup and retry in an isolated Fedora data directory](test-results/fedora.md). All three interruptions passed on retry and repeat.
+- [x] [Verify recovery in a live Dolphin window](test-results/fedora.md). Retry and repeat cleared Circle’s stale association. Diamond kept its icon and opened the correct folder again.
+- [x] [Review the visible KDE suffix](launcher-architecture.md#icons-and-registration). Recommend the compound suffix for the prototype only. It can wrap onto a second line.
+- [x] [Test plain filenames with user.mime_type](test-results/fedora.md#m0-extended-attributes-in-dolphin). The values persisted but all three icons looked alike.
+- [x] [Test exact launcher filenames and the shared fallback in Dolphin](test-results/fedora.md#m0-exact-filenames-in-dolphin). Orbit opened Circle’s folder after rename. GIO reported the Circle type while Dolphin showed the fallback square.
+- [x] [Compare Orbit before and after reload](test-results/fedora.md#m0-exact-filenames-in-dolphin). All three initial icons matched. Orbit changed from the fallback square to the blue circle on reload.
+- [x] [Test a KDE file-change notification](test-results/fedora.md#m0-dolphin-rename-notification). Orbit stayed green in both runs. The first run logged one correct launch and the repeat logged two.
+- [x] [Compare an unchanged wait with updating Orbit’s modification time](test-results/fedora.md#m0-dolphin-rename-timestamp). Orbit stayed green through the wait and turned blue after the timestamp update. One launch reached Circle.
+- [ ] [Repeat with a 30-second wait](getting-started.md#test-an-orbit-timestamp-change) in the same open view. Record whether the icon changes before the timestamp update.
+- [ ] Decide whether to retain the visible KDE suffix for release after testing the shared fallback and real app launchers.
 - [x] [Compare Fedora cancellation trials](test-results/fedora.md). Both the desktop terminal and the transient systemd user service displayed a KDE prompt and returned 127.
 - [x] [Verify Fedora desktop approval](test-results/fedora.md). The ID check printed `0` and returned exit status 0.
 - [x] [Verify Fedora user service approval](test-results/fedora.md). KDE requested a password again. The service printed UID 0 and exited successfully.
@@ -238,6 +254,7 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [ ] `container` and `manifest` modules: write, read, validate; extract tar entries with Python's `data` filter so none can land outside the target folder, with limits on archive size and file count, and rejection of unlisted and duplicate entries
 - [ ] Implement Flatpak packaging and Ed25519 signing in a shared Python library. Expose it through [`linst-pack`](cli/index.md) and test the headless workflow. Review the [proposed commands and diagnostics](cli/commands.md) against the implementation. Snap payloads come in M4.
 - [ ] `linst-install`: verify the manifest's signature against the pinned key and every other file's hash, select backend and architecture, show the GTK dialog, install
+- [ ] Integrate the installer with the SQLite registry. Record verified new installs before publishing launchers. Test interruption between backend installation and registration without adopting outside installations.
 - [ ] Flatpak backend: `flatpak install --user --bundle`, uninstall (passing `--delete-data` only when no other copy of the app is installed in the user or system installation), is-installed
 - [ ] pkexec helper that accepts only its fixed operations and checks each target
 - [ ] First-run setup: install the `flatpak` package through the pkexec helper, then add Flathub to the user installation
@@ -246,11 +263,11 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 
 ### M3 · ~/Applications and Trash (Debian)
 
-- [ ] Registry at `~/.local/share/linst/registry.json`, with install scope and pending or failed removals
+- [ ] Integrate the [SQLite registry](registry.md) with the launcher handler, watcher, confirmation UI and `linst-unmanage`. Verify pending desktop changes and failed cleanup across restarts.
 - [ ] Before creating a launcher on any desktop, register any required app-specific type and verify the launcher type and handler. If registration fails, report the failure and leave the launcher unpublished.
 - [ ] Write the launcher to `~/Applications` in the form chosen in M0, with the app's icon.
 - [ ] Watcher as a systemd user service, using a Gio file monitor on `~/Applications`
-- [ ] Treat a launcher as trashed only when the Trash holds a file with its install ID and a matching original path; a rename only updates the registry, and a launcher deleted outright asks first
+- [ ] Treat a launcher as trashed only when the Trash holds a file with its install ID and a matching original path; a verified rename updates the registry and schedules desktop reconciliation, and a launcher deleted outright asks first
 - [ ] Mark the app for removal and ask for confirmation in a notification that lists the app data and snapshots to be deleted and anything kept; warn when a snap is removed for every account
 - [ ] On explicit confirmation only (emptying the Trash leaves the request pending): check that the backend still holds the recorded install, uninstall it and its app data by the rules above, delete the launcher and registry entry, and notify once the backend confirms
 - [ ] Pending removals: notify again at the next login and list them when LINST opens

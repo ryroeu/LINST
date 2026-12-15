@@ -6,7 +6,7 @@ title: Getting Started
 
 **First session** · Verify the three desktops, save a clean snapshot of each and record what happens when you double-click an unfamiliar `.linst` file. Stop there if you only have time for setup. You will have a repeatable starting point and the first comparison for the white paper.
 
-LINST is at **M0** in the [development plan](development-plan.md). The repository currently contains the design. You can run the experiments below with Linux tools today. The installer, packer, watcher and automated tests come later.
+LINST is at **M0** in the [development plan](development-plan.md). The repository includes desktop experiments and a [SQLite registry prototype](registry.md) with isolated tests. The installer, packer and watcher come later.
 
 [First session](#first-session) · [Prepare the guests](#prepare-the-guests) · [Choose two apps](#choose-two-apps) · [Start development](#start-development) · [Desktop tests](#desktop-tests) · [Flatpak](#flatpak-on-debian) · [Snap](#snap-on-ubuntu) · [Finish M0](#finish-m0)
 
@@ -116,7 +116,8 @@ sudo dnf install git python3 python3-gobject gtk4 python3-cryptography \
 
 ```bash
 /usr/bin/python3 - <<'PY'
-import sys, gi, cryptography
+import sys, gi, cryptography, sqlite3
+print('SQLite', sqlite3.sqlite_version)
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gio, Gdk
 Gtk.init()
@@ -233,6 +234,25 @@ git rev-parse HEAD
 ```
 
 This is the repeatable loop for future changes. Edit and run unit tests on the Mac, make the commit available, restore the guest, select the commit, run one experiment and save the result. A guest cannot fetch uncommitted Mac changes.
+
+## Check the SQLite registry
+
+Run this check on all three VMs as a regular user. It uses Python 3.13 or later with `sqlite3` and SQLite 3.37 or later. Each test uses a new temporary directory and synthetic Circle and Diamond records. It leaves the user’s LINST registry, installed apps and desktop settings alone.
+
+From a checkout, run the tests directly or build the single-file guest check on the Mac.
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests/unit
+python3 tests/vm/build-registry-check.py
+```
+
+Copy `dist/check-registry.pyz` to the guest home folder. It contains the same Python source and tests, with no bundled SQLite library. Run it in the guest terminal.
+
+```bash
+/usr/bin/python3 "$HOME/check-registry.pyz"
+```
+
+Save the reported OS, Python and SQLite versions and the final result. Expect `OK`. The interrupted rename test deliberately stops a child process after a committed rename, then reopens the database to check for pending work. A pass covers the [storage layer](registry.md). Keep the live Dolphin icon and backend tests separate.
 
 ## Desktop tests
 
@@ -490,6 +510,115 @@ bash "$HOME/check-launcher-types.sh"
 The probe builds synthetic MIME and desktop databases under a temporary home. It leaves one report in your normal home folder and makes no live desktop registrations. It compares 0, 1, 10, 50 and 100 additional types, then removes one and finally all app-specific types. A shared type and an independent control must remain intact. Share the complete output, including any warnings.
 
 Compare first rebuild times, medians of three further rebuilds, file counts and logical bytes. Each sample app uses a tiny SVG. These measurements cover the two database tools and test files only. A passing result still requires a separate live Dolphin check for cache updates, icon persistence and launch behavior after cleanup.
+
+The [Fedora measurement](test-results/fedora.md) passed both cleanup checks. At 100 app types the median repeat rebuild took 4.3 ms. Continue with the live comparison.
+
+### Check live Dolphin cleanup
+
+Use a regular terminal in the Fedora KDE guest. Keep a recovery snapshot available. If v1 reported successful final cleanup, you can rerun directly. Save the latest [check-dolphin-cleanup.sh](../tests/vm/check-dolphin-cleanup.sh) in the guest home folder, replacing any earlier copy.
+
+```bash
+bash "$HOME/check-dolphin-cleanup.sh"
+```
+
+Look for `LINST M0 live Dolphin cleanup v2`. This script temporarily adds two randomly named file types, two SVG icons and one shared handler to the user's data directory. It rebuilds the MIME, application and KDE caches. It leaves existing default choices alone. The handler accepts only the two test files and opens their fixed target folders. Use only the newly opened **Launchers** window. Cancel any chooser without saving a default.
+
+1. Look for a blue **Circle** and an orange **Diamond**. Note how the extra filename suffix looks. Double-click Circle once, return to **Launchers**, then double-click Diamond once. Describe both icons and both results together in one terminal response. Expect **Opened-Circle** and **Opened-Diamond**. If the script reports a missing launch, follow its prompt.
+2. Return to **Launchers**. At step 2 press Enter in the terminal to remove only Circle’s registration and icon. Both sample files stay visible. Wait for step 3.
+3. Without refreshing or navigating away, note both icons. Double-click **Diamond only** once. Report both icons and what opened. Expect **Opened-Diamond** again.
+
+Type `stop` at a prompt to end early. The script attempts cleanup on exit and leaves a **cleanup-report.txt** file and samples in a new `~/linst-live-*` directory. Save the report before any rollback. If cleanup fails or the VM stops abruptly, preserve your work and use the pre-test snapshot for recovery. The test checks two folder targets. App uninstallation, crash recovery and persistence after login remain separate cases.
+
+After successful final cleanup, return to **Launchers** in the same test directory and note both icons. Use [View → Reload (F5)](https://docs.kde.org/stable_kf6/en/dolphin/dolphin/command-reference.html) once in Dolphin and record any changes. Leave both files unopened. To compare the folder with GIO, open a terminal in **Launchers** and run the following command.
+
+```bash
+gio info -a standard::content-type,standard::icon Circle.*.linstapp Diamond.*.linstapp
+```
+
+Both temporary registrations are gone at this stage. Compare the two samples with the [Fedora results](test-results/fedora.md). A lingering icon alone cannot establish whether a handler is still registered.
+
+### Test interrupted launcher cleanup
+
+Save [check-launcher-retry.sh](../tests/vm/check-launcher-retry.sh) in the Fedora guest home folder. Run it as your regular user.
+
+```bash
+bash "$HOME/check-launcher-retry.sh"
+```
+
+The script uses a new temporary home and data directory for each case. It stops its own worker after replacing the MIME definition, between the two database rebuilds, and after deleting Circle’s icon. Let it finish without intervention. Each case checks the partial state on disk, then processes the same pending request twice in fresh workers. Both attempts must remove Circle’s app-specific mappings and icon while preserving the shared type, Diamond’s mappings and icon, and an unrelated handler.
+
+Share the terminal output or the report file identified at startup. The expected last result is `PASS: All three isolated retry cases passed. Temporary trees removed.` This test covers the probe’s retry logic with the guest’s database tools. Live Dolphin caches, the LINST registry and recovery after a power loss need separate tests.
+
+### Test recovery in Dolphin
+
+The [isolated Fedora run](test-results/fedora.md) passed all three cases. For the live check, use the regular Fedora KDE session with a recovery snapshot available. Replace the previous script in the guest home folder with the latest [check-dolphin-cleanup.sh](../tests/vm/check-dolphin-cleanup.sh).
+
+```bash
+bash "$HOME/check-dolphin-cleanup.sh" --retry
+```
+
+Check for `LINST M0 live Dolphin retry v1`. If the older cleanup heading appears, type `stop` at the first prompt and check the script version. The probe temporarily registers two random test types, their icons and one handler in the user’s desktop session. It rebuilds the MIME, application and KDE caches.
+
+1. In the new **Launchers** window, open Circle and Diamond once each. Describe both icons and both target folders in one response.
+2. Return to **Launchers** and press Enter at step 2. Wait for step 3. The script stops only its own worker after rebuilding the MIME database. Exit 73 is intentional. The supervisor checks for a stale Circle handler in the application cache, retries cleanup and repeats it. Leave the terminal and Dolphin open throughout.
+3. Without refreshing, note both icons. Open **Diamond only** once and describe the icons and the folder that opened. Expect **Opened-Diamond** and a fresh helper record. Cancel any chooser.
+
+Share the new `cleanup-report.txt` even if the script stops early. Check for successful final cleanup. The probe tests the two folders with a running supervisor. A whole-session crash, a shared fallback type and real app removal are outside this run.
+
+The [Fedora live retry](test-results/fedora.md) passed. The interrupted application cache still listed Circle after its filename pattern was gone. Retry and repeat cleared that association while Diamond remained usable. Use the cache checks and the fresh launch record to evaluate recovery. Dolphin continued to display Circle’s old icon during this run.
+
+### Test exact launcher filenames in Dolphin
+
+The [attribute trial](test-results/fedora.md#m0-extended-attributes-in-dolphin) left all three files with a generic icon. To try plain filenames with app-specific rules, download the latest [check-dolphin-cleanup.sh](../tests/vm/check-dolphin-cleanup.sh) into the Fedora KDE guest home folder. Use a disposable guest with a recovery snapshot available. Run as the regular user.
+
+```bash
+bash "$HOME/check-dolphin-cleanup.sh" --literal
+```
+
+Look for `LINST M0 Dolphin exact filenames v2`. The [first run](test-results/fedora.md#m0-exact-filenames-in-dolphin) confirmed the target but showed a stale icon. Version 2 temporarily registers two exact names and a shared `*.linstapp` rule for the user. These rules apply across folders while active. Use only the new **Launchers** folder. If the script reports an existing rule, leave it alone and share the message.
+
+1. Look without opening any file. Enter **Y** only if Circle is a blue circle, Diamond an orange diamond and Control a green square. Otherwise describe what you see.
+2. Rename **Circle.linstapp** to **Orbit.linstapp** in Dolphin. Keep the extension once. Remain in the folder and press Enter in the terminal. The script verifies the original file and marker, updates the exact filename rule and rebuilds the caches.
+3. Before refreshing, enter **B** for a blue Orbit circle, **G** for a green square or describe another icon. If prompted, use **View → Reload (F5)** once and report again. Go to the parent folder and return only if the script asks. The temporary rules remain active throughout.
+4. When prompted, open **Orbit** once. Report what opened. Expect **Opened-Circle**. Cancel any chooser.
+
+Type `stop` to end early. The script attempts to remove its temporary registrations and icons on exit. Share `filename-report.txt` from the new `~/linst-live-*` folder. Assess the visible icons separately from the launch records. All three MIME types share a handler, so correct launches alone cannot establish that the exact names selected distinct icons.
+
+### Test a KDE file-change notification
+
+In [the v2 trial](test-results/fedora.md#m0-exact-filenames-in-dolphin), reloading Dolphin restored Orbit’s blue icon. Use the latest [check-dolphin-cleanup.sh](../tests/vm/check-dolphin-cleanup.sh) in the Fedora KDE guest to test a targeted notification instead. Use your regular account and keep a recovery snapshot available. The same temporary exact names and shared `*.linstapp` rule apply across the user session until cleanup.
+
+```bash
+bash "$HOME/check-dolphin-cleanup.sh" --notify
+```
+
+Look for `LINST M0 Dolphin rename notification v1`. Leave the new **Launchers** view open. Do not refresh it or navigate away during the icon checks.
+
+1. Enter **Y** if Circle is blue, Diamond orange and Control green. Otherwise describe the initial icons.
+2. Rename **Circle.linstapp** to **Orbit.linstapp** with a single extension, then press Enter in the terminal.
+3. After the updated registration and a three-second wait, report Orbit’s icon. Use **B** for the blue circle or **G** for the green square. If Orbit is already blue, the script skips the notification. Otherwise it sends one session-bus signal naming only Orbit, waits three seconds and asks again. The script checks the marker, file identity and modification time.
+4. Only when prompted, double-click Orbit once. Wait without retrying and describe what opened. Cancel any chooser. Share the new `filename-report.txt` even if Orbit stayed green. Type `stop` at any prompt to end early.
+
+The test uses [gdbus emit](https://manpages.debian.org/trixie/libglib2.0-bin/gdbus.1.en.html) with the [KIO FilesChanged signal](https://sources.debian.org/src/kio/5.78.0-5/src/core/org.kde.KDirNotify.xml) and [object path used by KIO](https://sources.debian.org/src/kio/5.78.0-5/src/core/kdirnotify.cpp). These references document the older KIO interface. A successful send alone cannot establish that this Fedora session handled the signal or repainted Orbit. A positive result needs a repeat with a matching wait and no signal to check for delayed updates.
+
+### Test an Orbit timestamp change
+
+The [first timestamp trial](test-results/fedora.md#m0-dolphin-rename-timestamp) used `--touch` with a three-second wait. Repeat with the latest [check-dolphin-cleanup.sh](../tests/vm/check-dolphin-cleanup.sh) on Fedora KDE to see whether waiting 30 seconds alone restores the blue circle. Keep a recovery snapshot available. Use a regular terminal in the guest.
+
+```bash
+bash "$HOME/check-dolphin-cleanup.sh" --touch-long
+```
+
+Check the first line of the new report for **LINST M0 Dolphin rename timestamp v2 (30-second wait)**. Use the report path printed by the current run.
+
+The probe temporarily registers two names, the shared `*.linstapp` fallback, icons and a handler in the user session. Keep the new **Launchers** view open without reloading or navigating away.
+
+1. Report the initial icons and rename **Circle.linstapp** to **Orbit.linstapp** when prompted.
+2. Enter **G** for a green square, **B** for a blue circle or describe another icon at each prompt. The probe waits three seconds after rebuilding the rules. If Orbit is still wrong, the script times a further 30 seconds without changing the file. Wait for the next prompt before answering. If Orbit is blue at either check, the probe skips the timestamp change.
+3. Otherwise the script updates the modification time of the original test file using its open file descriptor. It waits three seconds and asks again. It checks the marker, file identity and link count. It sends no explicit KDE notification.
+4. Only at step 4, double-click Orbit once. Report what opened and share the new `filename-report.txt`. The script attempts cleanup on exit and leaves the sample files and report in the test directory.
+
+If the icon turns blue during the wait, a delayed refresh can explain the change. If it stays green until the timestamp update again, test the effect on date sorting and watcher events before adopting this approach. Limit the experiment to the generated launcher.
 
 ### Compare authorization prompts
 

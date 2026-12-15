@@ -154,6 +154,12 @@ After the rename, the original path was missing and a Trash entry still referenc
 
 In `icons(2).jpg`, Nemo displayed the blue circle, calculator and orange diamond on the corresponding files in the same folder as the report. [GNOME Files](ubuntu.md) produced the same result. [Dolphin](fedora.md) showed three calculators even after refresh. The screenshot does not establish how soon the icons appeared.
 
+## M0 SQLite registry
+
+**15 December 2026 · All 14 tests passed.** The [registry check](../getting-started.md#check-the-sqlite-registry) ran with `python3 ~/check-registry.pyz` on Debian GNU/Linux 13 (trixie), `aarch64`, with Python 3.13.5 and SQLite 3.46.1. The capture `Screenshot 2026-12-15 at 00.05.28.jpg` shows a successful status for each of the 14 tests.
+
+This verifies the storage layer on the oldest Python version in the VM matrix. The tests used synthetic installation records and temporary databases. Live Nemo events and backend operations remain separate checks.
+
 ## M0 authorization prompts · 14 December 2026
 
 **Initial script run.** The tester reported no password prompt. The [ID check](../getting-started.md#compare-authorization-prompts) printed `0` and `Desktop exit=0`. The command succeeded with effective UID 0. No cancellation was possible on this run.
