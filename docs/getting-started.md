@@ -8,7 +8,7 @@ title: Getting Started
 
 LINST is at **M0** in the [development plan](development-plan.md). The repository includes desktop experiments and a [SQLite registry prototype](registry.md) with isolated tests. The installer, packer and watcher come later.
 
-[First session](#first-session) · [Prepare the guests](#prepare-the-guests) · [Choose two apps](#choose-two-apps) · [Start development](#start-development) · [Desktop tests](#desktop-tests) · [Flatpak](#flatpak-on-debian) · [Snap](#snap-on-ubuntu) · [Finish M0](#finish-m0)
+[First session](#first-session) · [Prepare the guests](#prepare-the-guests) · [Choose two apps](#choose-two-apps) · [Docker Desktop](#run-linux-tests-on-the-mac) · [Start development](#start-development) · [Desktop tests](#desktop-tests) · [Flatpak](#flatpak-on-debian) · [Snap](#snap-on-ubuntu) · [Finish M0](#finish-m0)
 
 ## First session
 
@@ -199,6 +199,34 @@ Look for the exact `aarch64/stable` ref and commit on Flathub and a published `l
 
 Review `report.txt` for a nonempty pair per app, arm64 compatibility, Store ID and revision. If a revision changed, recheck the stable listing. If the architecture is unclear, inspect the full `meta/snap.yaml` before selecting the app. Reading assertion fields does not authenticate the snap. The [Snap experiment](#snap-on-ubuntu) tests backend verification. Save the report and both file pairs outside the VM before restoring, so the exact revisions remain available for later update tests.
 
+## Run Linux tests on the Mac
+
+For everyday development, start Docker Desktop and run the [test runner](../tests/docker/run.py) from the repository root in Mac Terminal with Python 3.13 or later. The VMs can stay off.
+
+```bash
+python3 -I tests/docker/run.py --watch
+```
+
+The first run builds three Linux arm64 images in parallel using the local `desktop-linux` Docker context. The [Dockerfile](../tests/docker/Dockerfile) installs packages from each distribution. The build needs internet access and may take a few minutes.
+
+| Base image | Local test image |
+| --- | --- |
+| `debian:13-slim` | `linst-test-debian:13-slim` |
+| `fedora:45` | `linst-test-fedora:45` |
+| `ubuntu:26.10` | `linst-test-ubuntu:26.10` |
+
+Leave the terminal open while editing. The runner sends the same snapshot of Python files from `src/`, `tests/unit/` and [check.py](../tests/docker/check.py) to each container. Every two seconds between runs it checks for changed content. A Dockerfile edit triggers a rebuild of all three test images. Stop the watcher before switching to an untrusted branch. Press **Control+C** to stop watching, or omit `--watch` for one run with a nonzero exit status if any target fails. Restart the runner after changing `run.py` itself.
+
+Read `dist/docker/summary.txt` for the latest UTC start time, source fingerprint and results. Look in `dist/docker/debian.log`, `fedora.log` and `ubuntu.log` for build output, version details and individual test failures. The next run replaces those files. If Docker cannot connect, check that Docker Desktop is running and that `docker --context desktop-linux info` succeeds in Mac Terminal.
+
+The test containers run as an unprivileged user with networking disabled, a read-only root filesystem and temporary storage under `/tmp`. The runner mounts no host directories or sockets. Docker removes the containers after exit and keeps the images for reuse. The test image dependencies stay separate from the LINST package.
+
+**Coverage.** Each container checks the distribution and CPU, runs the shared Python suite and exercises GTK 4 prompts on a private Xvfb display. The Linux tests use GIO events, MIME databases, local D-Bus processes, the Flatpak CLI and libflatpak. They generate a signed Field Notes package, verify it without its extension and install and remove an inert app in a temporary user account. Another branch checks shared data retention. The test platform is built separately and never bundled. See the [run log](test-results/docker.md).
+
+**Optional Dolphin checks.** In [the Dockerfile](../tests/docker/Dockerfile), temporarily change `ARG DOLPHIN_TRIAL=0` to `1` for the F2 and repaint test or `2` for the experimental content-based icon check. The watcher will rebuild. Wait for the final summary before changing code. Save the relevant observations, then set the argument back to `0` for routine tests. Fedora installs extra packages only in the optional mode. The F2 probe uses a temporary private X server, Openbox and synthetic keyboard and pointer input. Its inert handler only records file paths. Never point it at a personal desktop.
+
+**VM checks.** Keep Fusion for Wayland and Cinnamon behavior, real icons, double-clicking a downloaded package, notification and login behavior, graphical authorization, Snap, remote dependencies and launch of an actual app. The isolated desktop checks cannot establish that the same behavior occurs under the user's session services or preferences.
+
 ## Start development
 
 **Mac** · Work from the repository root. Start a branch once the two candidates are confirmed. Keep the tests compatible with Python 3.13 on Debian.
@@ -208,19 +236,20 @@ git status --short --branch
 git switch -c m0/test-harness
 python3.13 -m venv .venv
 source .venv/bin/activate
-python -m pip install pytest ruff
-mkdir -p spec src/linst tests/unit tests/vm scripts data docs/test-results
+python -m pip install -r requirements-dev.txt
 ```
 
-The virtual environment is Mac-only. For the first commit, add a pytest configuration and a small test that reads a saved, synthetic Trash fixture. Give two files the same original path and different install IDs. Check that the fixture reader pairs each file with its own metadata. Keep it in the test harness until the watcher is built. Record development dependencies, and add GitHub Actions to run the same checks on Python 3.13. Leave GTK and live backend calls out of this unit test.
+Use an isolated virtual environment for host tests. The Linux tests use distribution packages in Docker. The [host workflow](../.github/workflows/tests.yml) includes unit tests, lint, formatting and verification that the exported draft schema and MIME XML agree with source.
 
 ```bash
 python -m pytest -q tests/unit
-python -m ruff check .
+python -m ruff check src tests/unit tests/docker scripts
+python -m ruff format --check src tests/unit tests/docker scripts
+PYTHONPATH=src python scripts/export-spec.py --check
 git status --short
 ```
 
-Run those commands after adding the test. An empty test suite does not count as a pass. Review and commit the files on the Mac. When the branch is ready to share, push it with `git push -u origin m0/test-harness` and copy the full output of `git rev-parse HEAD`.
+The host suite uses synthetic inputs. The container runs exercise the native tools in freshly created directories. Review any local changes before sharing a revision with the VMs.
 
 **Each guest** · After restoring `10-ready`, fetch the published branch and check out the same commit. Paste the Mac commit at the prompt. Stop if the checkout is dirty, Git reports an error or the printed hash differs.
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-linst">
+    <comment>LINST installer</comment>
+    <glob pattern="*.linst"/>
+    <magic priority="80">
+      <match type="string" value="LINST0\x0d\x0a" offset="0"/>
+    </magic>
+  </mime-type>
+  <mime-type type="application/x-linst-app">
+    <comment>LINST application launcher</comment>
+    <glob pattern="*.linstapp"/>
+  </mime-type>
+</mime-info>

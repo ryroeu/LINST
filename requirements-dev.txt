@@ -1,0 +1,5 @@
+# Python virtual environment for local unit tests and CI only.
+cryptography>=43
+jsonschema>=4.18
+pytest>=8.3
+ruff>=0.11

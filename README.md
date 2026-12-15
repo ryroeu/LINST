@@ -4,7 +4,7 @@ LINST (Linux Install) is a proposed cross-distro standard for installing desktop
 
 The spec defines what users see and do. Existing technologies such as Flatpak, Snap, and AppImage would handle the app itself behind the same install and uninstall workflow.
 
-**Project status** · M0 desktop trials and an initial Python SQLite registry are available. The installer, watcher, full specification and white paper are still planned.
+**Project status** · M0 desktop trials continue. A [v0 working draft](spec/linst-v0.md), Flatpak packaging CLI, SQLite registry and headless launcher tests are available. The full desktop workflow, Snap integration and white paper remain open.
 
 ## The proposed user experience
 
@@ -45,6 +45,7 @@ The Ubuntu test will pair the Snap payload with its Store-issued assertion so th
 
 Project documentation lives in [`docs/`](docs/) and is published at [ryroeu.github.io/LINST](https://ryroeu.github.io/LINST/).
 
+- [Docker Desktop tests](docs/getting-started.md#run-linux-tests-on-the-mac) run the unit suite and headless Linux checks across Debian, Fedora and Ubuntu as you edit.
 - [Getting started in VMware Fusion](docs/getting-started.md) covers VM setup, the first desktop tests and the Mac development workflow.
 - [SQLite installation registry](docs/registry.md) covers local state, ownership and interrupted operations.
 - [Development plan](docs/development-plan.md): proof-of-concept milestones, open decisions, test matrix, desktop checklist and risks

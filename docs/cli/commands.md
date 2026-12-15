@@ -4,7 +4,7 @@ title: linst-pack reference
 
 # linst-pack command reference
 
-**Proposed interface · No commands are implemented yet.** These examples describe the intended behavior for review. The M2 packer starts with Flatpak and a test signer. Snap support follows in M4. The separate signing workflow is a later option.
+**Prototype status.** The [Linux wrapper](../../scripts/linst-pack) implements `init-key`, `init`, Flatpak `add`, `validate`, `build`, `inspect`, `verify` and `preview`. Follow the [setup instructions](index.md#prepare-a-disposable-linux-development-account). The preview command verifies a release and reports the payload selected on the current system without installation. Snap input, separate signing, localized text and aggregated diagnostics are future work. The current CLI stops at the first error, prints indented JSON by default and emits compact JSON with `--json`. Argument parsing errors use standard argparse diagnostics. The table and examples below describe the intended full interface.
 
 [Walkthrough](index.md) · [Project format](project.md) · [Graphical equivalents](../gui/workflow.md)
 
@@ -46,7 +46,7 @@ linst-pack add --snap builds/field-notes-arm64.snap \
   --assert builds/field-notes-arm64.assert --arch arm64
 ```
 
-Choose one backend per invocation. Require `--assert` with `--snap`. A missing assertion, an architecture mismatch or a duplicate backend and architecture pair leaves the saved project unchanged. To replace a build in the proposed first version, edit its entry in the project and run `validate`.
+Only the first command is implemented. The proposed full interface will accept one backend per invocation. Require `--assert` with `--snap`. A missing assertion, an architecture mismatch or a duplicate backend and architecture pair leaves the saved project unchanged. To replace a build in the proposed first version, edit its entry in the project and run `validate`.
 
 ### validate
 
@@ -67,7 +67,7 @@ linst-pack build --project linst-project.json --signer test \
 
 Require an output path and a configured signing profile. Revalidate the actual inputs, stage the selected files, generate and sign the manifest, then verify the completed package before moving it into place. Create the output directory if needed. If signing fails, return an error and discard temporary output. Never fall back to an unsigned release.
 
-The `test` profile is a proposal for the proof of concept. Its signing material is provisioned separately. Never supply private key contents or passphrases as command arguments.
+The `test` profile is limited to the proof of concept. Its signing material is provisioned separately. Never supply private key contents or passphrases as command arguments.
 
 ### inspect
 

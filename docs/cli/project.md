@@ -4,7 +4,7 @@ title: Packaging project
 
 # One project for the CLI and Builder
 
-**Proposed format · Subject to M1 review.** This example describes the developer's editable inputs. It does not define the v0 distribution format.
+**Project version 1 · Flatpak prototype.** The [v0 working draft](../../spec/linst-v0.md) describes the signed release. The CLI currently accepts only Flatpak entries. Omit the Snap object below and its preceding comma when trying the example. The additional Snap fields remain a design proposal.
 
 [Packaging walkthrough](index.md) · [Command reference](commands.md) · [Builder workflow](../gui/workflow.md)
 

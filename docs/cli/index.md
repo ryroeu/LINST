@@ -4,9 +4,20 @@ title: Packaging CLI
 
 # Package an app with linst-pack
 
-**Design proposal · Commands are illustrative.** LINST is in M0. The packer is planned for M2 with Flatpak support, followed by Snap in M4. The command names, options and project fields below are candidates for the first implementation.
+**Experimental Flatpak workflow · 15 December 2026.** The [headless Docker tests](../test-results/docker.md) exercise a first packaging CLI and [draft v0](../../spec/linst-v0.md). Snap input and the graphical Builder remain proposals.
 
-Use `linst-pack` to turn existing app builds into a single signed `.linst` release. A developer can prepare a project in a terminal, reopen it in [LINST Builder](../gui/index.md) and run the same build in continuous integration (CI). Packaging requires no desktop session or administrator access.
+### Prepare a disposable Linux development account
+
+Use Python 3.13 or later with cryptography, jsonschema, PyGObject, Flatpak and its introspection bindings. The [test image recipes](../../tests/docker/Dockerfile) list the distribution packages. From a Linux checkout, make the wrapper available to this terminal and create a local test profile once.
+
+```bash
+export PATH="$PWD/scripts:$PATH"
+linst-pack init-key
+```
+
+The test profile lives under `~/.config/linst/test` unless `LINST_TEST_PROFILE` names a different absolute directory. Use a new directory outside the project. Its raw private key is unencrypted and for disposable tests only. Never commit or distribute it. To verify elsewhere, provision just the 32-byte `public` file independently in the verifier’s own profile. The profile directory and private key require owner-only access. Reinitialization refuses an existing directory.
+
+Use `linst-pack` to turn existing app builds into a single signed `.linst` release. The same editable project is intended for the proposed [LINST Builder](../gui/index.md) and continuous integration (CI). Packaging requires no desktop session or administrator access.
 
 [Command reference](commands.md) · [Project file and example](project.md) · [Development plan](../development-plan.md)
 
@@ -29,7 +40,7 @@ This creates `linst-project.json`. Supply one icon for the app. LINST handles th
 linst-pack add --flatpak builds/field-notes-arm64.flatpak --arch arm64
 ```
 
-The Flatpak alone is enough for the first packaging exercise. To model the later M4 workflow, add a Store snap with its matching assertion from the same download.
+**Stop after the Flatpak command for the current prototype.** The following Snap syntax is reserved for M4 and is unavailable in the current CLI.
 
 ```bash
 linst-pack add --snap builds/field-notes-arm64.snap \
@@ -46,13 +57,14 @@ linst-pack build --project linst-project.json --signer test \
   --output dist/FieldNotes-1.2.0.linst
 ```
 
-Validation checks the project and its inputs without writing a package. Build repeats the checks, generates the manifest, signs it and verifies the output before publishing the local file. The proposed `test` profile must be configured separately. It identifies the **LINST test signer** and conveys no production publisher identity.
+Validation checks the project and its inputs without writing a package. Build repeats the checks, generates the manifest, signs it and verifies the output before publishing the local file. The `test` profile is configured separately. It identifies the **LINST test signer** and conveys no production publisher identity.
 
 ### 4. Check the file you will distribute
 
 ```bash
 linst-pack inspect dist/FieldNotes-1.2.0.linst
 linst-pack verify dist/FieldNotes-1.2.0.linst --trust test
+linst-pack preview dist/FieldNotes-1.2.0.linst --trust test
 ```
 
 Use `inspect` to see what the file claims to contain. Use `verify` to check the release against the expected trust profile. A successful LINST check leaves the backend's own verification and installation tests outstanding.

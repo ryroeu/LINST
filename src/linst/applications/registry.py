@@ -10,7 +10,22 @@ from pathlib import Path
 from uuid import uuid4
 
 _APPLICATION_ID = int.from_bytes(b"LNST", "big")
-_VERSION = 1
+_VERSION = 3
+_ADD_PAUSE = """
+ALTER TABLE installations ADD COLUMN await_restore INTEGER NOT NULL
+    DEFAULT 0 CHECK (await_restore IN (0, 1))
+"""
+_INTENTS = """
+CREATE TABLE install_intents (
+    token TEXT PRIMARY KEY,
+    backend TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    target TEXT NOT NULL,
+    launcher TEXT NOT NULL UNIQUE,
+    metadata TEXT NOT NULL,
+    UNIQUE (backend, scope, target)
+) STRICT
+"""
 _SCHEMA = """
 CREATE TABLE installations (
     install_id TEXT PRIMARY KEY,
@@ -64,6 +79,7 @@ class Installation:
     snapshot_ids: tuple[int, ...]
     last_error: str | None
     revision: int
+    await_restore: bool
 
 
 def _installation(row):
@@ -73,6 +89,7 @@ def _installation(row):
         )
     fields = dict(row)
     fields["desktop_pending"] = bool(fields["desktop_pending"])
+    fields["await_restore"] = bool(fields["await_restore"])
     fields["snapshot_ids"] = tuple(json.loads(fields["snapshot_ids"]))
     return Installation(**fields)
 
@@ -85,7 +102,7 @@ def registry_path() -> Path:
 
 
 @contextmanager
-def open_registry(path: Path | None = None, *, create=False):
+def open_registry(path: Path | None = None, *, create=False, upgrade=False):
     """Only initial setup should opt into creation. Never replace an existing file."""
     path = registry_path() if path is None else path.absolute()
     if create:
@@ -125,8 +142,29 @@ def open_registry(path: Path | None = None, *, create=False):
         if new:
             db.execute("BEGIN IMMEDIATE")
             db.execute(_SCHEMA)
+            db.execute(_INTENTS)
+            db.execute(_ADD_PAUSE)
             db.execute(f"PRAGMA application_id = {_APPLICATION_ID}")
             db.execute(f"PRAGMA user_version = {_VERSION}")
+            db.execute("COMMIT")
+        if upgrade and not new:
+            db.execute("BEGIN IMMEDIATE")
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if db.execute("PRAGMA application_id").fetchone()[
+                0
+            ] == _APPLICATION_ID and version in (1, 2):
+                old = dict(
+                    db.execute("SELECT name, sql FROM sqlite_master WHERE type='table'")
+                )
+                expected = {"installations": _SCHEMA.strip()}
+                if version == 2:
+                    expected["install_intents"] = _INTENTS.strip()
+                if {k: v.strip() for k, v in old.items()} != expected:
+                    raise sqlite3.DatabaseError("Unexpected LINST installation schema")
+                if version == 1:
+                    db.execute(_INTENTS)
+                db.execute(_ADD_PAUSE)
+                db.execute(f"PRAGMA user_version = {_VERSION}")
             db.execute("COMMIT")
         if (
             db.execute("PRAGMA application_id").fetchone()[0] != _APPLICATION_ID
@@ -154,6 +192,54 @@ class Registry:
             _installation(r)
             for r in self._db.execute("SELECT * FROM installations ORDER BY launcher")
         ]
+
+    def pending_installs(self):
+        """Unfinished attempts require review. They confer no ownership."""
+        return [
+            dict(row)
+            for row in self._db.execute(
+                "SELECT token, backend, scope, target, launcher FROM install_intents ORDER BY target"
+            )
+        ]
+
+    def reserve_install(self, **metadata):
+        token = str(uuid4())
+        row = {
+            **metadata,
+            "token": token,
+            "metadata": json.dumps(metadata, sort_keys=True),
+        }
+        cursor = self._db.execute(
+            """
+            INSERT INTO install_intents(token,backend,scope,target,launcher,metadata)
+            SELECT :token,:backend,:scope,:target,:launcher,:metadata
+            WHERE NOT EXISTS (SELECT 1 FROM installations WHERE launcher=:launcher
+              OR (backend=:backend AND scope=:scope AND target=:target))
+            ON CONFLICT DO NOTHING
+            """,
+            row,
+        )
+        if cursor.rowcount != 1:
+            raise Conflict(
+                "An installation or pending attempt already claims this target or launcher"
+            )
+        return token
+
+    def complete_install(self, token):
+        """Only for the live caller after successful installation and identity checks."""
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._db.execute(
+                "DELETE FROM install_intents WHERE token=? RETURNING metadata", (token,)
+            ).fetchone()
+            if row is None:
+                raise Conflict("Unknown or completed install attempt")
+            result = self.record_install(**json.loads(row[0]))
+            self._db.execute("COMMIT")
+            return result
+        except BaseException:
+            self._db.execute("ROLLBACK")
+            raise
 
     def record_install(
         self,
@@ -219,10 +305,23 @@ class Registry:
         return self._change(current, ("managed",), desktop_pending=0, last_error=None)
 
     def request_removal(self, current):
+        if current.await_restore:
+            raise Conflict(
+                "Restore the cancelled launcher before requesting removal again"
+            )
         return self._change(current, ("managed",), phase="requested")
 
-    def cancel_removal(self, current):
-        return self._change(current, ("requested",), phase="managed", last_error=None)
+    def cancel_removal(self, current, *, await_restore=False):
+        return self._change(
+            current,
+            ("requested",),
+            phase="managed",
+            last_error=None,
+            await_restore=int(await_restore),
+        )
+
+    def restored_after_cancel(self, current):
+        return self._change(current, ("managed",), await_restore=0, desktop_pending=1)
 
     def confirm_removal(self, current, *, snapshot_ids):
         """Record exactly the snapshot set IDs covered by the user's confirmation."""

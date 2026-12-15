@@ -19,9 +19,10 @@ A row records an installation that LINST performed. Each new install gets a fres
 | `backend`, `scope`, `target`, `store_id` | Store the full Flatpak ref for the user installation or the system Snap name and Store ID. A system Snap can affect every account even though the registry belongs to one user. |
 | `launcher`, `icon_key`, `mime_type` | Record the filename directly under `~/Applications`, the local icon reference and the intended file type. |
 | `desktop_pending`, `revision` | Track unfinished desktop updates. Every mutation advances the revision so an old result cannot overwrite a newer decision. |
+| `await_restore` | After the user declines removal, suppress another request until the watcher sees the current launcher back at its recorded path. |
 | `phase`, `snapshot_ids`, `last_error` | Track removal or unmanagement, the exact Snap snapshot set IDs covered by confirmation and any failure requiring review. |
 
-The initial schema uses one table. Its unique constraints prevent two records from claiming the same launcher filename or backend target in the same scope. A conflict requires review. It never replaces another record.
+The first schema used a single installations table. Schema 2 added an installation journal. Schema 3 adds the cancellation flag. Unique constraints prevent two records from claiming the same launcher filename or backend target in the same scope. A conflict requires review. It never replaces another record.
 
 ## Rename and recovery
 
@@ -46,15 +47,17 @@ Only confirmed deletion through LINST and explicit `linst-unmanage` can end owne
 | `cleanup` | Retain the record while eligible app data, confirmed snapshots or LINST metadata still require cleanup. Delete the record only after verifying completion. |
 | `unmanaging` | The user explicitly chose to end management. Supersede any pending purge work. Remove only LINST metadata and the launcher, then finish the record. Preserve the app and all remaining user data and snapshots. |
 
+**Cancel and close differ.** Closing the window keeps the request open. Explicit Cancel preserves the installation, leaves the launcher in Trash and pauses further requests even across a restart. Restore the launcher to its original location to resume normal detection. If Trash was emptied, a missing launcher requires review. This prototype does not recreate a launcher automatically.
+
 A failure records an error and retains the phase. On restart, recheck external state before offering a retry. A missing backend installation or an identity mismatch never authorizes deleting a record, adopting an app or purging a replacement. A newly discovered snapshot requires fresh confirmation. The [purge rules](project-brief.md#decisions) still apply.
 
 ## Integration boundaries
 
 - Only initial setup opts into creating a database. Open the existing registry for normal work. Stop and report missing, corrupt, unrecognized or newer databases. Never silently reset one or infer ownership from a backend inventory.
-- Use the user’s account. The prototype creates a private directory (`0700`) and database (`0600`). Schema version 1 uses SQLite application ID `LNST` and `user_version`. Introduce explicit migrations before changing the schema.
+- Use the user’s account. The prototype creates a private directory (`0700`) and database (`0600`). Schema version 3 uses SQLite application ID `LNST` and `user_version`. A v1 or v2 database requires explicit `open_registry(path, upgrade=True)`. The migration checks the prior table definitions, creates the journal if upgrading from v1 and adds the flag in one transaction. Normal opens never migrate a database.
 - The storage methods record decisions. The caller must collect confirmation, validate evidence and verify external effects. A user-writable record cannot authorize a privileged operation. The helper must check its own targets.
 - Use short writes. Recheck the revision before external work and serialize operations on the same target. Revision checks protect database changes but cannot interrupt a backend operation already in progress.
-- Before integrating installation, cover the gap between starting a backend installation and recording its verified result. An interrupted install must lead to review if its origin cannot be proved.
+- Before calling the backend, reserve the target and launcher in `install_intents`. After a successful call and identity check, move the intent into `installations` in one SQLite transaction. If a call fails, verification fails or the caller exits, `pending_installs()` lists attempts for review. An intent grants no ownership. Automated recovery and explicit resolution of abandoned attempts remain open.
 
 ## Verification
 

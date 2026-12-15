@@ -62,7 +62,7 @@ The table tracks open choices and their milestones. The [project brief](project-
 | Decision | Options | Recommendation | Settle by |
 | --- | --- | --- | --- |
 | AppImage as a PoC backend | In · out | Out. Reserve the backend name `appimage` in the spec. AppImage has no package manager to uninstall or update through, and few apps ship arm64 builds. | M1 |
-| Container format | zip · tar · custom | Magic header followed by an uncompressed POSIX tar. Python's standard library reads it, and the payloads (`.flatpak`, `.snap`) are already compressed. Extraction uses Python's `data` filter plus limits on archive size and file count. | M1 |
+| Container format | zip · tar · custom | Magic header followed by an uncompressed POSIX tar. Python's standard library reads it, and the payloads (`.flatpak`, `.snap`) are already compressed. The draft reconstructs each expected USTAR header and streams files only to prevalidated paths with explicit size and count limits. | M1 |
 | Manifest format | JSON · TOML · desktop-entry keyfile | JSON with a JSON Schema. The standard library reads and writes it, and nested payload lists fit badly in keyfile format. | M1 |
 | How the `.linst` is signed, and how publishers are trusted | GPG · Ed25519 · Sigstore | The manifest is the signed object: an Ed25519 detached signature covers its bytes exactly as stored and is checked separately. The manifest (`manifest.json`) and its signature (`manifest.json.sig`) are required files with fixed names and are left out of the hash list. The manifest holds a SHA-256 for every other file in the archive, including the `.assert`; any file it doesn't list, and any duplicate name, is rejected. Uses `python3-cryptography`. For the PoC, a test key is pinned when LINST is set up and the dialog labels it "LINST test signer" rather than showing a publisher name. Backend verification (snapd's check of the assertion, or a Flatpak bundle signature) appears on its own line; a rebuilt Flatpak bundle may carry no Flathub signature, so the dialog must not imply that Flathub verified it. | M1 |
 | What a launcher in `~/Applications` is | Desktop entry, local link or LINST data file | [Proposed architecture](launcher-architecture.md) uses a non-executable data file and one registry-backed handler. Use per-file icons on Nemo and Files. Evaluate the extra suffix, registration cost and cleanup of per-app types on Dolphin. | M0 |
@@ -141,7 +141,7 @@ All three test VMs run arm64 builds of the current releases, each on a different
 - Debian and Ubuntu: `python3-gi`, `gir1.2-gtk-4.0`, `python3-cryptography`
 - Fedora: `python3-gobject`, `gtk4`, `python3-cryptography`
 
-**Working loop.** Edit on the Mac and run the pure-Python unit tests there. Pull the repo into each VM over git to run the handler and the desktop tests.
+**Working loop.** Run the Python unit tests on the Mac. Use the [Docker Desktop runner](getting-started.md#run-linux-tests-on-the-mac) for unattended Linux checks across all three arm64 distributions. Pull the chosen revision into Fusion for live desktop and backend checks.
 
 **Test apps.** Use GIMP for the primary demonstration and Inkscape for the second app. The [Ubuntu candidate checks](test-results/ubuntu.md) found stable Flathub aarch64 refs and downloaded arm64 snaps with Store assertion files for both. VLC remains a possible Flatpak fallback test.
 
@@ -151,7 +151,7 @@ Six milestones follow the brief's build plan, with M0 added in front for setup a
 
 ![Each milestone ends at a gate you can demonstrate on a VM: M0 environment and spikes, M1 spec v0, M2 packer and install handler, M3 ~/Applications and Trash, M4 Fedora KDE and Ubuntu GNOME, M5 white paper.](assets/milestones.svg)
 
-Work top to bottom: a milestone starts once the one above it passes its gate.
+Use the gates in order for milestone sign-off. The [Docker trials](test-results/docker.md) let us test draft components early while VM gates remain open. No v0 release has been tagged.
 
 ### M0 · Environment and spikes
 
@@ -160,7 +160,8 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 - [x] [Run the registry suite on Fedora](test-results/fedora.md#m0-sqlite-registry). All 14 tests passed with Python 3.15.2 and SQLite 3.54.1.
 - [x] [Run the registry suite on Debian](test-results/debian.md#m0-sqlite-registry). All 14 tests passed with Python 3.13.5 and SQLite 3.46.1.
 - [x] [Run the registry suite on Ubuntu](test-results/ubuntu.md#m0-sqlite-registry). All 14 tests passed with Python 3.14.8 and SQLite 3.53.4.
-- [ ] Scaffold the repo to the layout above, with pytest, ruff and GitHub Actions running the unit tests
+- [x] Add a local test runner, pytest configuration, Ruff checks and a [CI workflow](../.github/workflows/tests.yml). The workflow awaits a hosted run.
+- [x] Exercise rename, home Trash matching and simulated restoration with a GIO directory monitor in all three disposable containers. See [Docker results](test-results/docker.md).
 - [x] Build the exact GIMP ref on [Fedora](test-results/fedora.md) with `flatpak build-bundle`, `--repo-url` and `--runtime-repo`. Install the bundle on Debian and [verify the signed Flathub update, origin and signing key](test-results/debian.md).
 - [x] [Repeat the install](test-results/debian.md) from Debian's clean `10-ready` snapshot without a pre-existing user remote.
 - [x] [Verify the signed Flathub update](test-results/debian.md) again on that clean installation.
@@ -235,33 +236,46 @@ Work top to bottom: a milestone starts once the one above it passes its gate.
 
 ### M1 · Spec v0
 
-- [ ] Review the [editable project proposal](cli/project.md) alongside the signed manifest. Define which project fields become release metadata and which remain local.
-- [ ] Write `spec/linst-v0.md`: extension, MIME type, magic header, container layout, install and uninstall behaviour, `~/Applications`
-- [ ] Manifest JSON Schema: id, name, version, publisher, icon, payloads (backend, architecture, file, backend-specific fields) and a SHA-256 for every file except the manifest and its signature, which have fixed names
-- [ ] Architecture table: LINST names mapped to Debian and Snap (`arm64`, `amd64`) and to Flatpak (`aarch64`, `x86_64`)
-- [ ] Backend selection rule and the AppImage placeholder
-- [ ] Limit package payloads to app builds and their verification files. Exclude separate runtime bundles, base snaps and offline dependency repositories.
-- [ ] Signing and trust: the manifest as the signed object, with it and its signature under fixed names and outside the hash list, hashes for every other file, rejection of unlisted and duplicate entries, the PoC's "LINST test signer" label, and backend verification shown separately
-- [ ] Uninstall rules: what counts as a trashed launcher (its install ID), which installs LINST may remove, exactly what data is deleted, and what is never touched
-- [ ] shared-mime-info XML with the `*.linst` glob and a magic match on the header
-- [ ] Hand-build one example `.linst` and validate it against the schema
+[Working draft](../spec/linst-v0.md) · [Manifest schema](../spec/manifest.schema.json) · [MIME registration](../spec/linst-mime.xml)
+
+Checked items record draft implementation. The choices in the open decisions table remain subject to the desktop and removal gates.
+
+- [x] Review the [editable project proposal](cli/project.md) alongside the signed manifest. Define which project fields become release metadata and which remain local.
+- [x] Write `spec/linst-v0.md`: extension, MIME type, magic header, container layout, install and uninstall behaviour, `~/Applications`
+- [x] Manifest JSON Schema: id, name, version, publisher, icon, payloads (backend, architecture, file, backend-specific fields) and a SHA-256 for every file except the manifest and its signature, which have fixed names
+- [x] Architecture table: LINST names mapped to Debian and Snap (`arm64`, `amd64`) and to Flatpak (`aarch64`, `x86_64`)
+- [x] Backend selection rule and the AppImage placeholder
+- [x] Limit package payloads to app builds and their verification files. Exclude separate runtime bundles, base snaps and offline dependency repositories.
+- [x] Signing and trust: the manifest as the signed object, with it and its signature under fixed names and outside the hash list, hashes for every other file, rejection of unlisted and duplicate entries, the PoC's "LINST test signer" label, and backend verification shown separately
+- [x] Uninstall rules: what counts as a trashed launcher (its install ID), which installs LINST may remove, exactly what data is deleted, and what is never touched
+- [x] shared-mime-info XML with the `*.linst` glob and a magic match on the header
+- [x] Generate a signed Field Notes example from a locally built Flatpak and validate it against the schema. Each test uses new temporary keys and files.
 - [ ] Throwaway prototype for the gates: a stub handler that opens the example `.linst` and shows its manifest fields, and a command-line script that removes an app by the uninstall rules; M2 and M3 replace both
 - [ ] Gate: with the MIME rule installed, open the example `.linst`, with and without its extension, in Nemo, Dolphin and GNOME Files
 - [ ] Gate: before tagging v0, run a minimal end-to-end removal on Debian (Flatpak) and Ubuntu (snap), covering confirm, cancel and retry, an app installed before LINST, two user accounts, and files saved outside the app's data folder; check that every account's `~/snap/<name>` is gone, that a second installed copy of a Flatpak keeps its shared data, that an unrelated app's snapshot in the same set survives, that a LINST snap can still be removed after it updates, and that a cleanup failure after removal can be retried to finish. Then check ownership: a normal update and a stretch with LINST stopped both keep it; an app installed with another tool is never LINST's; and `linst-unmanage` ends it while leaving the app, its data and its snapshots untouched
 
 ### M2 · Packer and install handler (Debian)
 
-- [ ] `container` and `manifest` modules: write, read, validate; extract tar entries with Python's `data` filter so none can land outside the target folder, with limits on archive size and file count, and rejection of unlisted and duplicate entries
-- [ ] Implement Flatpak packaging and Ed25519 signing in a shared Python library. Expose it through [`linst-pack`](cli/index.md) and test the headless workflow. Review the [proposed commands and diagnostics](cli/commands.md) against the implementation. Snap payloads come in M4.
+- [x] Implement the draft [container](../src/linst/container.py) and [manifest](../src/linst/manifest.py) with strict per-member headers and streaming into private, fixed paths. No general tar extraction is used.
+- [x] Package a local Flatpak, sign with Ed25519 and verify through the [CLI](cli/index.md) in all three containers. Snap export and production trust remain outside this check.
+- [x] Add a read-only verified CLI preview with host selection. The GTK preview and install prompts also run on three private X11 displays.
 - [ ] `linst-install`: verify the manifest's signature against the pinned key and every other file's hash, select backend and architecture, show the GTK dialog, install
-- [ ] Integrate the installer with the SQLite registry. Record verified new installs before publishing launchers. Test interruption between backend installation and registration without adopting outside installations.
+- [x] Reserve targets in SQLite before a Flatpak install, verify the installed ref and commit and complete the record before publishing a launcher. Reopen an unfinished test attempt without adopting it.
+- [ ] Interrupt a real backend install at each boundary and exercise operator recovery of incomplete attempts.
 - [ ] Flatpak backend: `flatpak install --user --bundle`, uninstall (passing `--delete-data` only when no other copy of the app is installed in the user or system installation), is-installed
 - [ ] pkexec helper that accepts only its fixed operations and checks each target
 - [ ] First-run setup: install the `flatpak` package through the pkexec helper, then add Flathub to the user installation
 - [ ] In `scripts/install.sh`, register the `.linst` installer type and its default handler, register any shared launcher type and handler, update the desktop and MIME databases, and install the polkit policy. Reuse existing correct registrations on subsequent runs.
-- [ ] Headless mode (`linst-install --yes`) for the scripted tests
+- [x] Headless mode (`linst-install --yes`) for isolated user Flatpak tests. The installer checks the bundle and installed commit before recording ownership. Desktop publication remains pending.
 
 ### M3 · ~/Applications and Trash (Debian)
+
+**Container evidence, 15 December.** [Docker results](test-results/docker.md) cover real GIO events, a private Flatpak installation, GTK prompts, and separate registry and cleanup steps. Full desktop gates below stay open.
+
+- [x] Verify a launcher against the database and installed user Flatpak ref with `linst-launch --check`. Block activation during a removal request.
+- [x] Observe rename, Trash and restore with a GIO monitor in a disposable home. Retain requests after emptying Trash and reject duplicate and stale markers.
+- [x] Check shared Flatpak data with two branches. Preserve data used by the second branch. Check that unmanagement leaves the installed app intact.
+- [x] Distinguish GTK dismissal, cancellation and approval. Display the all-account warning and exact snapshot sets for simulated Snap evidence.
 
 - [ ] Integrate the [SQLite registry](registry.md) with the launcher handler, watcher, confirmation UI and `linst-unmanage`. Verify pending desktop changes and failed cleanup across restarts.
 - [ ] Before creating a launcher on any desktop, register any required app-specific type and verify the launcher type and handler. If registration fails, report the failure and leave the launcher unpublished.
@@ -300,7 +314,7 @@ Consider [LINST Builder](gui/index.md) for a future M6. Its [graphical workflow]
 
 ## Testing plan
 
-Testing runs in three layers: unit tests on every commit, scripted install tests inside each VM, and a desktop checklist by hand whose results feed the white paper.
+Run unit tests on each commit and [headless Linux checks](getting-started.md#run-linux-tests-on-the-mac) while editing. Use the VMs for scripted install tests and the desktop checklist. Record the observed desktop results for the white paper.
 
 **Unit tests** (pytest, on the Mac and in GitHub Actions)
 

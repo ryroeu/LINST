@@ -4,6 +4,7 @@ All LINST project documentation lives in this folder and is published with GitHu
 
 | Document | What it covers |
 | --- | --- |
+| [LINST v0 working draft](../spec/linst-v0.md) | Package bytes, manifest, trust, target selection and lifecycle contract |
 | [Getting started in VMware Fusion](getting-started.md) | Clean snapshots, guest setup, the Mac development workflow and the M0 experiments |
 | [Development plan](development-plan.md) | Proof-of-concept milestones, open decisions, test matrix, desktop checklist and risks |
 | [Launcher architecture](launcher-architecture.md) | Proposed launcher format, desktop icon strategies, ownership and cleanup tests |
@@ -12,7 +13,7 @@ All LINST project documentation lives in this folder and is published with GitHu
 
 ## Packaging tools for developers
 
-These design proposals follow one example app from existing builds to a signed `.linst` file. The commands and screens are still under design.
+These guides follow Field Notes from an existing Flatpak through the prototype CLI to a signed `.linst` file. The Snap and Builder examples are proposals. The commands and screens are still under design.
 
 | Guide | What it covers |
 | --- | --- |
@@ -22,7 +23,11 @@ These design proposals follow one example app from existing builds to a signed `
 | [LINST Builder](gui/index.md) | Graphical client, shared packaging library and acceptance checks |
 | [Builder workflow](gui/workflow.md) | Add builds, correct errors, preview install choices, export and copy an equivalent command |
 
-## VM test results
+## Test results
+
+- [Docker Desktop on arm64](test-results/docker.md) covers headless checks across all three distributions.
+
+### VMware Fusion
 
 - [Debian 13 with Cinnamon](test-results/debian.md)
 - [Fedora 45 Workstation with KDE](test-results/fedora.md)

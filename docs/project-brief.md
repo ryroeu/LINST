@@ -76,7 +76,11 @@ Repo description: "One file, one install experience on every Linux distro: the .
 - Governance through freedesktop.org (how `.desktop` files and other shared specs became universal)
 - Why Snap options B (`--dangerous` + own signing) and D (asking Canonical for Store-free signed snaps) were ruled out
 
-## Not yet decided
+## Provisional choices for testing
+
+The [v0 working draft](../spec/linst-v0.md) tests a restricted USTAR container with a fixed header, a JSON manifest and an Ed25519 test key. The current packer accepts Flatpak app bundles. The draft includes Snap entries and reserves AppImage for a later version. The [Docker results](test-results/docker.md) distinguish format checks from live desktop and backend evidence.
+
+## Decisions awaiting milestone review
 - Whether AppImage is a backend in the proof of concept (it was listed in early architecture notes; the Snap/Flatpak decision didn't cover it)
 - Container format of the `.linst` file and manifest format
 - How the `.linst` file itself is signed
