@@ -158,16 +158,16 @@ def lab(home, automated):
             ):
                 raise RuntimeError("Identity, timestamp or registration changed")
             print("Verified same file, unchanged mtime and unchanged rules.")
+            previous = []
             for path, expected in (
                 (orbit, circle),
                 (folder / diamond.launcher, diamond),
             ):
-                previous = receipt.read_text().splitlines() if receipt.exists() else []
                 if automated:
                     cmd("gio", "open", str(path))
                 else:
                     input(
-                        f"Double-click {path.name} once. No app will open. Return here and press Enter. "
+                        f"Double-click {path.name} once. Click this terminal, then press Enter. "
                     )
                 deadline = time.monotonic() + 8
                 while time.monotonic() < deadline:
@@ -178,15 +178,14 @@ def lab(home, automated):
                     time.sleep(0.1)
                 time.sleep(0.3)
                 current = receipt.read_text().splitlines() if receipt.exists() else []
-                if (
-                    current != previous + [str(path)]
-                    or resolve(db, folder, path).install_id != expected.install_id
-                ):
-                    raise RuntimeError(f"Incorrect activation for {path.name}")
+                previous.append(str(path))
+                if current != previous:
+                    raise RuntimeError(
+                        f"Unexpected receipts for {path.name}: expected {previous!r}, got {current!r}"
+                    )
+                if resolve(db, folder, path).install_id != expected.install_id:
+                    raise RuntimeError(f"Wrong registry identity for {path.name}")
                 print(path.name, "resolved once to", expected.display_name)
-            print(
-                "PASS for identity and dispatch. Review visual observations separately."
-            )
         finally:
             if process and process.poll() is None:
                 process.terminate()
@@ -215,7 +214,7 @@ def main():
     ):
         sys.exit("Run from a terminal in the Fedora KDE guest.")
     print(
-        "LINST content icons v1",
+        "LINST content icons v2",
         datetime.now(UTC).isoformat(),
         platform.machine(),
         flush=True,
@@ -224,30 +223,65 @@ def main():
         home = Path(tmp)
         for directory in ("config", "cache", "state"):
             (home / directory).mkdir(mode=0o700)
-        os.environ.update(
-            HOME=tmp,
-            XDG_DATA_HOME=str(home / "data"),
-            XDG_CONFIG_HOME=str(home / "config"),
-            XDG_STATE_HOME=str(home / "state"),
-            XDG_CACHE_HOME=str(home / "cache"),
-            LC_ALL="C.UTF-8",
-        )
-        os.environ.pop("DBUS_SESSION_BUS_ADDRESS", None)
-        os.environ["XDG_DATA_DIRS"] = "/usr/local/share:/usr/share"
-        os.environ["XDG_CONFIG_DIRS"] = "/etc/xdg"
-        raise SystemExit(
-            subprocess.call(
+        environment = {
+            "HOME": tmp,
+            "XDG_DATA_HOME": str(home / "data"),
+            "XDG_CONFIG_HOME": str(home / "config"),
+            "XDG_STATE_HOME": str(home / "state"),
+            "XDG_CACHE_HOME": str(home / "cache"),
+            "LC_ALL": "C.UTF-8",
+            "XDG_DATA_DIRS": "/usr/local/share:/usr/share",
+            "XDG_CONFIG_DIRS": "/etc/xdg",
+        }
+        command = [
+            "dbus-run-session",
+            "--",
+            sys.executable,
+            "-I",
+            str(Path(sys.argv[0]).resolve()),
+            "--isolated",
+            *sys.argv[1:],
+        ]
+        if automated:
+            env = dict(os.environ, **environment)
+            env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+            status = subprocess.call(command, env=env)
+        else:
+            # KDE's D-Bus helpers can outlive Dolphin and rewrite the temporary
+            # home. Wait for the whole transient service before removing it.
+            (home / "config/kded6rc").write_text(
+                "[Module-kded_plasma_welcome]\nautoload=false\n"
+            )
+            for key in (
+                "XDG_SESSION_TYPE",
+                "XDG_CURRENT_DESKTOP",
+                "WAYLAND_DISPLAY",
+                "DISPLAY",
+            ):
+                if key in os.environ:
+                    environment[key] = os.environ[key]
+            status = subprocess.call(
                 [
-                    "dbus-run-session",
-                    "--",
-                    sys.executable,
-                    "-I",
-                    str(Path(sys.argv[0]).resolve()),
-                    "--isolated",
-                    *sys.argv[1:],
+                    "systemd-run",
+                    "--user",
+                    "--quiet",
+                    "--collect",
+                    "--wait",
+                    "--pipe",
+                    "--property=TimeoutStopSec=5s",
+                    f"--working-directory={tmp}",
+                    "env",
+                    "-u",
+                    "DBUS_SESSION_BUS_ADDRESS",
+                    *(f"{key}={value}" for key, value in environment.items()),
+                    *command,
                 ]
             )
-        )
+    if status:
+        raise SystemExit(status)
+    print("PASS for identity, dispatch and temporary directory cleanup.")
+    if not automated:
+        print("Review visual observations separately.")
 
 
 if __name__ == "__main__":

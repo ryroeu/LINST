@@ -293,7 +293,25 @@ Neither notification run refreshed the visible icon.
 
 ## M0 content icons in Dolphin
 
-**Wayland trial pending.** The [private X11 results](docker.md#scaling-to-100-registrations) include a successful F2 rename without a visible ID, timestamp write or rule rebuild. The throwaway window showed two managed launchers and a control at the largest registration count. Run the [portable Fedora check](../getting-started.md#check-content-based-icons-in-fedora) to compare the actual Plasma session. No container result counts as a guest pass.
+**Passed on Fedora 45 Plasma Wayland, Dolphin 26.12.0, aarch64.** On 15 December 2026 at 23:36:07 UTC, the [v2 lab](../getting-started.md#check-content-based-icons-in-fedora) completed both activations and exited successfully after cleanup. The guest and host copies of the archive had SHA-256 `f3c6518a6adbf3c73ef08c50e609d4f059a564ba500953f70a101f61bad22e39`.
+
+| Check | Observation |
+| --- | --- |
+| First view | Blue circle for `Circle.linstapp`, orange diamond for `Diamond.linstapp`, green square for `Control.linstapp`. No visible installation IDs. |
+| F2 | Only `Circle` was selected. The blue circle survived both `ORBIT.linstapp` and the case correction to `Orbit.linstapp`. No warning, reload or navigation. Earlier trials also showed the direct Circle to Orbit rename. |
+| Identity | Same device and inode, unchanged modification time and byte-identical generated rules. The observer reconciled the rename before activation. |
+| Double-click | The handler recorded Orbit once, then Diamond once. SQLite resolved them to Circle and Diamond respectively. The registry refused the unknown control in a separate check. Control stayed unopened. |
+| Exit | The pipeline succeeded with Bash `pipefail` enabled. Neither v2 temporary home remained. The private bus logged GVfs, accessibility and systemd activation warnings. KDE Welcome Center appeared during the test. |
+
+**Earlier attempts on 15 December, UTC**
+
+- 17:20:40, v1. The shared-folder log stopped with an I/O error. Konsole showed a failed Orbit activation check after a focus change and a temporary directory cleanup error. The receipt count was unavailable.
+- 23:30:24, v1. Using guest-local files and clicking directly into Konsole, both receipts matched. Python then reported a nonempty directory. Two v1 report readers were stopped and the two old scratch directories remained under `/tmp`.
+- 23:34:41, v2. The stricter check caught a Circle receipt before Orbit. An Enter intended for Konsole had been sent while focus was uncertain. This run failed the one-activation requirement. The next run verified focus before submitting each observation.
+
+The [lab](../../tests/unit/desktop_lab.py) now runs the interactive private bus in a transient systemd user service. It compares all receipts from the start of the trial, distinguishes a receipt mismatch from a registry mismatch and prints PASS only after the temporary directory is removed. The final report SHA-256 was `dc0051d93f86dd674aa2c3a1148c1daf5af3a3e8e8402f5aa14856f0026d483e`. Visual observations are transcribed in the report. Screenshots were reviewed live and are absent from the archive. Local logs and checksums are in `dist/evidence/20261215-233607-fedora-wayland/`.
+
+**Scope.** The guest supplied real Wayland input and display. The lab used a fresh Dolphin instance, private MIME data and two synthetic installations. The handler recorded paths without launching a backend. The [1, 2 and 100 registration comparison](docker.md#scaling-to-100-registrations) ran on X11. A running user session with existing associations, real app launch, Trash restoration, selective removal and a fresh login still need coverage together.
 
 ## M0 Dolphin rename timestamp
 

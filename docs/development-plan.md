@@ -216,7 +216,8 @@ Use the gates in order for milestone sign-off. The [Docker trials](test-results/
 - [ ] [Repeat with a 30-second wait](getting-started.md#test-an-orbit-timestamp-change) in the same open view. Record whether the icon changes before the timestamp update.
 - [x] [Compare content matches in Dolphin on a private X display](test-results/docker.md#scaling-to-100-registrations). The installation ID stayed inside the launcher, and the icon survived F2 with 1, 2 and 100 registered types.
 - [x] [Check cleanup in the same Dolphin window](test-results/docker.md#keeping-a-second-launcher-after-cleanup). Rename, trash, restore and activate the remaining launcher, then verify the shared handler survives the last cleanup.
-- [ ] [Check the same content rules in Fedora Plasma on Wayland](getting-started.md#check-content-based-icons-in-fedora). Verify first view, warnings, icon retention and both activations.
+- [x] [Check the same content rules in Fedora Plasma on Wayland](test-results/fedora.md#m0-content-icons-in-dolphin). The initial icons matched. Orbit retained the blue circle without a warning or reload. Each double-click reached its expected synthetic installation once and v2 cleaned up successfully.
+- [ ] Repeat with an already-running Dolphin instance, existing file associations and the folder open during registration.
 - [ ] Decide whether to retain the visible KDE suffix for release after testing the shared fallback and real app launchers.
 - [x] [Compare Fedora cancellation trials](test-results/fedora.md). Both the desktop terminal and the transient systemd user service displayed a KDE prompt and returned 127.
 - [x] [Verify Fedora desktop approval](test-results/fedora.md). The ID check printed `0` and returned exit status 0.

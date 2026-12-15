@@ -6,7 +6,11 @@ title: Docker Desktop test results
 
 ## Latest verified run · 15 December 2026
 
-**77/77 per image, 231 successful test executions.** Python snapshot `09f0f656dd15` passed twice with 69 unit tests and eight integration tests per image. The first run used Dockerfile `a2d8a30870f4` and included additional Fedora Dolphin checks before the timed suite. The second restored the normal recipe `d4197f758776`. The Mac passed 69 tests and 28 subtests.
+**77/77 per image, 231 successful test executions.** At 23:33:50 UTC, source `17bb9c5e6645` with Dockerfile `d4197f758776` passed on Debian 13 slim (8.586 s), Fedora 45 (17.862 s) and Ubuntu 26.10 (8.929 s). Each ran 69 unit tests and eight integration tests. The portable v2 check used GIO in all three images and required a successful cleanup message. The interactive service and icons were checked separately in [Fedora on Wayland](fedora.md#m0-content-icons-in-dolphin).
+
+### Earlier runs with the Dolphin comparison
+
+Python snapshot `09f0f656dd15` passed twice with 69 unit tests and eight integration tests per image. The first run used Dockerfile `a2d8a30870f4` and included additional Fedora Dolphin checks before the timed suite. The second restored the normal recipe `d4197f758776`. The Mac passed 69 tests and 28 subtests.
 
 | Linux arm64 | 16:34:11 UTC · optional checks enabled | 16:36:53 UTC · normal |
 | --- | ---: | ---: |
@@ -14,7 +18,7 @@ title: Docker Desktop test results
 | Fedora 45 | 17.335 s | 17.537 s |
 | Ubuntu 26.10 | 8.768 s | 8.667 s |
 
-The [Fedora guest lab](../getting-started.md#check-content-based-icons-in-fedora) now builds `dist/check-content.pyz` with SHA-256 `6c2da4a1bd6fb7575c0d6f40fc74238a31cf66ec876bfa98804c92594826e23a`. Its automated GIO self-test passed on each image. The interactive Wayland check remains open.
+The v1 [Fedora guest lab](../getting-started.md#check-content-based-icons-in-fedora) built `dist/check-content.pyz` with SHA-256 `6c2da4a1bd6fb7575c0d6f40fc74238a31cf66ec876bfa98804c92594826e23a`. Its automated GIO self-test passed on each image. See the [guest results](fedora.md#m0-content-icons-in-dolphin) for the v1 cleanup failure and v2 repeat.
 
 ### Launcher publication failures
 
@@ -54,7 +58,7 @@ The final run checked the application ID and target in the GTK preview and exerc
 
 | Question | Strongest evidence | Still open |
 | --- | --- | --- |
-| Can a KDE launcher keep its plain filename and icon? | [Dolphin F2 with 1, 2 and 100 registrations](#scaling-to-100-registrations) | Plasma Wayland, a new login and real app icons |
+| Can a KDE launcher keep its plain filename and icon? | [Dolphin F2 with 1, 2 and 100 registrations](#scaling-to-100-registrations) | [Wayland trial passed](fedora.md#m0-content-icons-in-dolphin) in isolation. Check a new login and real app icons. |
 | Can a signed file open without its extension? | [GIO dispatch to a mapped GTK preview](#installer-preview-through-the-desktop-association) | Double-click in all three guest file managers |
 | Does cancellation survive restarts? | [SQLite and GTK controller checks](#gtk-review-and-directory-scans) | Notification and login-service behavior |
 | What if installation is interrupted? | [Three abrupt exits](#interrupted-flatpak-installs) left one visible attempt each | Operator recovery and storage failure |
@@ -192,7 +196,7 @@ At 11:30:43 UTC, source `1170513ebcde` with Dockerfile `a2d8a30870f4` passed **6
 | --- | --- |
 | ![Blue Circle, green Control and orange Diamond in the private Dolphin window](../assets/dolphin-content-initial.png) | ![Blue Orbit, green Control and orange Diamond after rename](../assets/dolphin-content-renamed.png) |
 
-Full GIO lookups correctly distinguished the two managed markers and the shared control. Fast lookups still returned Circle for all three. This is a Fedora X11 result. A clean Fedora Plasma Wayland run, a second login, larger registration sets, and cleanup remain necessary.
+Full GIO lookups correctly distinguished the two managed markers and the shared control. Fast lookups still returned Circle for all three. This is a Fedora X11 result. Follow-up checks covered [Wayland](fedora.md#m0-content-icons-in-dolphin), larger registration sets and isolated cleanup. A second login remains open.
 
 ### Registry-backed Dolphin repeat
 
@@ -233,7 +237,7 @@ Fedora also passed the mapped Dolphin checks with **1, 2 and 100** app registrat
 
 ## Portable guest check
 
-Run `2c59e304b95f`, 15:48:54 UTC, Dockerfile `d4197f758776`, passed **64/64** in Debian (4.266 s), Fedora (7.338 s) and Ubuntu (4.264 s). The [portable lab](../getting-started.md#check-content-based-icons-in-fedora) was built inside each image. Its noninteractive mode used a private D-Bus session and `gio open`. An unknown control was rejected. Orbit and Diamond each generated exactly one receipt and resolved to Circle and Diamond respectively. This checks the archive and dispatch. The live Wayland appearance and input path remain untested.
+Run `2c59e304b95f`, 15:48:54 UTC, Dockerfile `d4197f758776`, passed **64/64** in Debian (4.266 s), Fedora (7.338 s) and Ubuntu (4.264 s). The [portable lab](../getting-started.md#check-content-based-icons-in-fedora) was built inside each image. Its noninteractive mode used a private D-Bus session and `gio open`. An unknown control was rejected. Orbit and Diamond each generated exactly one receipt and resolved to Circle and Diamond respectively. This checks the archive and dispatch. The later [Wayland trial](fedora.md#m0-content-icons-in-dolphin) checked appearance and input separately.
 
 ## Foreground watcher and delayed Trash metadata
 

@@ -229,22 +229,24 @@ The test containers run as an unprivileged user with networking disabled, a read
 
 ## Check content-based icons in Fedora
 
-This test follows the [Dolphin X11 trials](test-results/docker.md#registry-backed-dolphin-repeat). It uses disposable files, a private D-Bus session, a temporary SQLite database and temporary MIME, application and icon directories. It never calls a package manager. The ordinary guest desktop supplies the Wayland display.
+This test follows the [Dolphin X11 trials](test-results/docker.md#registry-backed-dolphin-repeat). It uses disposable files, a private D-Bus session, a temporary SQLite database and temporary MIME, application and icon directories. It never calls a package manager. The ordinary guest desktop supplies the Wayland display. The interactive v2 lab uses a transient systemd user service so its helpers stop before the temporary home is removed.
 
 1. From the repository root on the Mac, run `python3 -I tests/vm/build-content-check.py`. Copy only `dist/check-content.pyz` to the Fedora guest’s Downloads folder. Compare `sha256sum ~/Downloads/check-content.pyz` with the hash printed by the builder.
-2. In a regular terminal in Fedora Plasma, confirm `echo "$XDG_SESSION_TYPE"` reports `wayland`. Run the following command. The report uses a new temporary filename on each run.
+2. In a regular terminal in Fedora Plasma, confirm `echo "$XDG_SESSION_TYPE"` reports `wayland`. Keep the archive and reports on the guest until the check finishes. Use Bash to preserve the test exit status.
 
 ```bash
 report=$(mktemp "$HOME/linst-content-XXXXXX.txt")
 echo "$report"
-python3 -I ~/Downloads/check-content.pyz 2>&1 | tee "$report"
+(set -o pipefail
+ python3 -I ~/Downloads/check-content.pyz 2>"$report.stderr" | tee "$report")
+echo "Trial exit=$?"
 ```
 
 3. In the new Dolphin window, check for a blue Circle, orange Diamond and green Control. Report the actual appearance at the terminal prompt.
 4. Select Circle and press F2. Type `Orbit` over the selection and press Enter once. Cancel unexpected warnings. Leave the folder open, without reloading. Report the resulting icon, filename and any warning.
-5. Follow the prompts to double-click Orbit and Diamond once each. The temporary handler only records the path. No application window should appear. Leave Control unopened. The test verifies both registered IDs and closes its Dolphin process when finished.
+5. Follow the prompts to double-click Orbit and Diamond once each. The temporary handler only records the path. KDE may open Welcome Center. Click inside Konsole and check the prompt before pressing Enter. Leave Control unopened. An extra activation anywhere in the sequence fails the test.
 
-Record the report with a screenshot before and after the rename. A successful dispatch check does not score the colors. `--self-test` uses GIO and a scripted rename instead of the interactive check. Neither mode requires `sudo` or `chmod`.
+Keep the report, its `.stderr` file and screenshots before and after the rename. Look for the v2 PASS line including temporary directory cleanup and `Trial exit=0`. See the [Fedora results](test-results/fedora.md#m0-content-icons-in-dolphin). A successful dispatch check does not score the colors. `--self-test` uses GIO and a scripted rename instead of the interactive check. Neither mode requires `sudo` or `chmod`.
 
 ## Start development
 

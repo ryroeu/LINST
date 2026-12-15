@@ -4,11 +4,11 @@ title: Launcher architecture
 
 # How a LINST launcher should work
 
-**M0 recommendation for review · 15 December 2026**
+**M0 recommendation for review · 16 December 2026**
 
 Use a small, non-executable data file in `~/Applications` for every managed installation. One launcher handler opens all of these files. Each launcher identifies a single installation. The [per-user SQLite registry](registry.md) maps the installation ID to a backend target. Keep the desktop-specific work confined to displaying the correct icon and registering the file type.
 
-**Prototype recommendation.** Use `Field Notes.linstapp` on all three desktops. Keep the installation ID inside the file. On Cinnamon and GNOME, use the shared launcher type with a per-file icon. On KDE, test [content-based icon selection](test-results/docker.md#content-based-launcher-icons) in the Fedora Wayland guest. It passed the private Dolphin X11 trials. Keep the compound suffix as a fallback pending confirmation in Plasma.
+**Prototype recommendation.** Use `Field Notes.linstapp` on all three desktops. Keep the installation ID inside the file. On Cinnamon and GNOME, use the shared launcher type with a per-file icon. On KDE, use [content-based icon selection](test-results/fedora.md#m0-content-icons-in-dolphin) for the prototype. Dolphin kept the correct icon after rename on both X11 and Wayland. Reserve the compound suffix for compatibility testing.
 
 ## What the user sees
 
@@ -29,11 +29,11 @@ The last two rows are alternatives. The user gets one launcher. Deleting the dow
 | Direct data file with one registered handler | All three desktops displayed the shared calculator icon and reached the target on first click in the registration-first v2 trial. | Use this activation path everywhere. |
 | One type plus GIO per-file icon metadata | Nemo and Files showed the two custom icons. Dolphin showed the generic calculator even after refresh. | Use on the tested Cinnamon and GNOME desktops. |
 | Plain `.linstapp` filenames with `user.mime_type` | [Dolphin 26.12.0](test-results/fedora.md#m0-extended-attributes-in-dolphin) showed the same generic icon for both tagged files and the untagged control. Both attributes read back correctly. | Do not rely on this attribute alone for KDE icons. |
-| One type per app with a compound suffix | Dolphin displayed two distinct icons, opened both probes through one handler and preserved the compound suffix during ordinary rename. | Keep as a fallback if content matching fails in the Plasma guest. |
+| One type per app with a compound suffix | Dolphin displayed two distinct icons, opened both probes through one handler and preserved the compound suffix during ordinary rename. | Keep as a fallback for desktops where content matching fails. |
 | Literal launcher filename | Dolphin could request a file-type change on rename. After a rebuild it still displayed the fallback until a reload or timestamp update. | Keep for comparison. |
-| Content match on the installation marker | In the private Fedora X11 test, Orbit retained Circle’s icon and resolved to Circle with 1, 2 and 100 registrations. | First candidate for the Wayland trial. |
+| Content match on the installation marker | Orbit retained Circle’s icon and resolved to Circle with two registrations on Fedora Wayland and 1, 2 and 100 on X11. | Use for the KDE prototype. |
 
-These probes launched folders or prepared editor documents. Launching the actual Flatpak and Snap apps through a registry-backed handler remains an implementation test.
+The earlier probes opened folders or prepared editor documents. The content trial used a handler that recorded paths. Launching the actual Flatpak and Snap apps through a registry-backed handler remains an implementation test.
 
 ## Launcher contents and activation
 
@@ -92,7 +92,7 @@ The [private Dolphin cleanup test](test-results/docker.md#keeping-a-second-launc
 
 ## What remains to decide
 
-1. Run the [content-based icon trial](getting-started.md#check-content-based-icons-in-fedora) in the Fedora Wayland guest and record any warnings, activation failures or incorrect icons. The [earlier exact-name experiment](test-results/fedora.md#m0-exact-filenames-in-dolphin) remains a useful comparison.
+1. Repeat the [Wayland trial](test-results/fedora.md#m0-content-icons-in-dolphin) with an already-running Dolphin instance and existing user associations. Check first view and first click when the target folder is already open. Verify the handler can reconcile a rename immediately before launch.
 2. Check real app icons, unknown markers, renamed files and the final registration cleanup on a new login. Keep desktop-specific details outside the distribution manifest.
 3. Exercise two real apps through the registry-backed handler. Remove one, then rename, trash, restore and launch the survivor. Repeat after signing in again. Test recovery after the supervising process itself stops.
 4. Confirm distinct icons and direct activation together in Nemo and Files after rename and restoration. Exercise duplicate IDs and stale Trash entries in the watcher tests on all three desktops.

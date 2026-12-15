@@ -541,6 +541,10 @@ with open_registry() as db:
             print(run.stdout.strip())
             self.assertIn("Orbit.linstapp resolved once to Circle", run.stdout)
             self.assertIn("Diamond.linstapp resolved once to Diamond", run.stdout)
+            self.assertIn(
+                "PASS for identity, dispatch and temporary directory cleanup.",
+                run.stdout,
+            )
 
     def test_content_rules_scale_and_cleanup(self):
         import time
