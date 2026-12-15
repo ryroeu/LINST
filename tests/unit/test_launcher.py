@@ -253,3 +253,69 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             review(self.observer, self.key, inventory=lambda _: evidence, ask=copy)
         self.assertEqual(self.db.get(self.key).phase, "requested")
+
+    def test_second_trash_marker_blocks_approval_without_retiring_request(self):
+        from linst.applications.removal import Inventory, review
+
+        self.transfer()
+        self.assertEqual(self.check(), "requested")
+        row = self.db.get(self.key)
+
+        def duplicate(_):
+            self.transfer("collision", move=False)
+            return True
+
+        with self.assertRaises(Conflict):
+            review(
+                self.observer,
+                self.key,
+                inventory=lambda _: Inventory("flatpak", "user", row.target, None),
+                ask=duplicate,
+            )
+        self.assertEqual(self.db.get(self.key), row)
+        self.assertEqual(self.check(), "review")
+
+    def test_unmanaged_marker_descriptor_is_released_on_scan(self):
+        from linst.applications.watcher import DirectoryWatch
+
+        held = self.observer.held[self.key]
+        self.db.finish_cleanup(self.db.confirm_unmanage(self.row))
+        DirectoryWatch(
+            self.observer, lambda *_: self.fail("Retired row reported")
+        ).scan()
+        self.assertTrue(held.closed)
+        self.assertFalse(self.observer.held)
+
+    def test_batch_scan_indexes_stable_markers_and_still_detects_copies(self):
+        from unittest.mock import patch
+
+        from linst.applications.watcher import DirectoryWatch
+
+        for i in range(1, 100):
+            row = self.db.record_install(
+                **(
+                    FLATPAK
+                    | {
+                        "launcher": f"Lab {i}.linstapp",
+                        "app_id": f"org.example.Lab{i}",
+                        "target": f"app/org.example.Lab{i}/aarch64/stable",
+                    }
+                )
+            )
+            publish(self.folder, row, association_ready=lambda _: True)
+        results = {}
+        watch = DirectoryWatch(self.observer, results.__setitem__)
+        watch.scan()
+        self.assertEqual(len(results), 100)
+        self.assertEqual(set(results.values()), {"present"})
+        listing = Path.iterdir
+        with patch.object(
+            Path, "iterdir", autospec=True, side_effect=listing
+        ) as entries:
+            watch.scan()
+            self.assertEqual(entries.call_count, 1)
+        duplicate = self.folder / "Copy.linstapp"
+        duplicate.write_bytes(self.path.read_bytes())
+        watch.scan()
+        self.assertEqual(results[self.key], "review")
+        self.assertEqual(list(results.values()).count("present"), 99)

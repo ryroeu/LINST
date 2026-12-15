@@ -115,9 +115,11 @@ def installation(manifest, item, root: Path, *, preview=False):
         manifest["name"],
         "Version " + manifest["version"],
         [
+            ("Application ID", manifest["id"]),
             ("Publisher claim", manifest["publisher"]),
             ("Signed by", LABEL),
             ("Backend", scope),
+            ("Target", item["name"] if snap else item["ref"]),
             ("Architecture", item["arch"]),
             ("Backend signature", "Unchecked"),
         ],

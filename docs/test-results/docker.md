@@ -4,6 +4,28 @@ title: Docker Desktop test results
 
 # Docker Desktop test results
 
+## Latest verified run · 15 December 2026
+
+**75/75 per image, 225 successful test executions.** The 15:58:17 UTC run used Python snapshot `9d483ab4d88c` and Dockerfile `d4197f758776`. The same 67 unit tests and eight Linux integration tests ran in each container. Timings below cover the suite, excluding image builds. A separate Mac run passed 67 tests and 28 subtests. The optional Dolphin probes were disabled for this run.
+
+| Linux arm64 | Suite result | Time |
+| --- | ---: | ---: |
+| Debian 13 slim | 75/75 | 7.931 s |
+| Fedora 45 | 75/75 | 14.181 s |
+| Ubuntu 26.10 | 75/75 | 8.312 s |
+
+The final run checked the application ID and target in the GTK preview and exercised five [test-profile checks](../../tests/unit/test_signing.py). A verifier could operate with just the public key. An existing profile survived a second initialization attempt. Mismatched keys, unsafe permissions, linked key files and relative profile paths were refused. Fedora logged Mesa DRI3 warnings on the private Xvfb display. The GTK checks ran with Cairo.
+
+| Question | Strongest evidence | Still open |
+| --- | --- | --- |
+| Can a KDE launcher keep its plain filename and icon? | [Dolphin F2 with 1, 2 and 100 registrations](#scaling-to-100-registrations) | Plasma Wayland, a new login and real app icons |
+| Can a signed file open without its extension? | [GIO dispatch to a mapped GTK preview](#installer-preview-through-the-desktop-association) | Double-click in all three guest file managers |
+| Does cancellation survive restarts? | [SQLite and GTK controller checks](#gtk-review-and-directory-scans) | Notification and login-service behavior |
+| What if installation is interrupted? | [Three abrupt exits](#interrupted-flatpak-installs) left one visible attempt each | Operator recovery and storage failure |
+| Does sharing prevent data loss? | [Two local Flatpak branches](#live-flatpak-inventory-and-confirmed-removal) retained shared data | A second account, a populated system install, portals and Snap |
+
+The [guest lab](../getting-started.md#check-content-based-icons-in-fedora) builds `dist/check-content.pyz` with SHA-256 `24e668a1b19a6784211d040c8d0445d0728f0d63732379f30984463b9e6074b0` for this source. The build contains LINST Python modules and test code only. It has no application payloads or signing keys.
+
 ## 15 December 2026 · First arm64 run
 
 The [Docker runner](../getting-started.md#run-linux-tests-on-the-mac) tested source snapshot `4ba72d276aa4` at 10:49:54 UTC. All three images built. The suite included 14 SQLite registry tests, a GTK and Python bindings check, and a synthetic launcher rename using the distribution’s MIME utilities.
@@ -146,3 +168,69 @@ At 11:32:15 UTC snapshot `0f4bec5c4d44` with Dockerfile `a2d8a30870f4` passed **
 | Circle, Control and Diamond | Blue, green, orange | Green, orange, blue | One Orbit receipt resolved to the original Circle record |
 
 The observer held the original file across rename. Both trials checked file identity, unchanged nanosecond modification time, identical XML, handler and ID-to-type mapping, and GIO’s full lookup for each marker. No manual refresh or confirmation step was needed. Fast type queries still returned an app-specific type for Control. The tests activated an inert receipt writer, then resolved the reported file through the registry. Neither app actually ran. The isolated bus again logged systemd activation failure.
+
+### Scaling to 100 registrations
+
+At 11:33:28 UTC, snapshot `ae0220992383` with Dockerfile `d4197f758776` failed the new check on **all three** distributions. With one filename pattern per installation, the unknown marker received an app-specific full GIO type. The test stopped at that first failure. No launcher was activated.
+
+The revised scheme uses two constant filename candidates, the shared type and a neutral marker type. Each app contributes only its serialized marker match, icon and subtype relationship. Both filename candidates point to the same handler. At 15:45:57 UTC, snapshot `a40ba5182478` with the same Dockerfile passed **63/63** in each arm64 container.
+
+| Image | 100 rules | 99 rules | No individual rules | Suite |
+| --- | ---: | ---: | ---: | ---: |
+| Debian 13 | 9.1 ms | 3.6 ms | 2.0 ms | 3.749 s |
+| Fedora 45 | 8.2 ms | 4.1 ms | 2.2 ms | 6.840 s |
+| Ubuntu 26.10 | 9.4 ms | 3.7 ms | 2.1 ms | 3.828 s |
+
+These are single observations of both database update commands combined. Generated XML measured 40,239, 39,841 and 114 bytes respectively. Each test checked 100 full MIME matches and handler registrations, the unknown control, one rename containing glob characters, stale handler removal, a surviving registration and return to the shared type after clearing the generated set. It did not time file manager startup or establish a hard limit on filename candidates.
+
+**Why the passing lookup test was insufficient.** Snapshot `441df95ca1bb` at 15:46:35 UTC reran the fixed-candidate design with Dolphin. Both full GIO types were right. The first visible check found only green pixels for the two files. Fedora stopped before its regular suite. Debian and Ubuntu passed. This design was rejected.
+
+**Revised content rules.** Source `5aaa887360e4`, Dockerfile `a2d8a30870f4`, 15:47:29 UTC. Keep an equal-weight filename pattern on every type. Match the canonical shared launcher prefix at priority 80, then allow an exact marker to win at 90. Remove the subtype relationship. The choice follows the high-priority branch of [GLib content detection](https://codebrowser.dev/gtk/gtk/subprojects/glib/gio/gcontenttype.c.html#814) and the [Qt candidate selection logic](https://codebrowser.dev/qt6/qtbase/src/corelib/mimetypes/qmimedatabase.cpp.html#395). The measured results apply to the test images.
+
+| Image | Tests | Suite | Rebuild 100 / 99 / 0 rules |
+| --- | ---: | ---: | --- |
+| Debian 13 | 63/63 | 3.496 s | 3.7 / 3.5 / 2.0 ms |
+| Fedora 45 | 63/63 | 6.384 s | 3.3 / 4.3 / 2.2 ms |
+| Ubuntu 26.10 | 63/63 | 3.517 s | 3.5 / 3.6 / 1.9 ms |
+
+Fedora also passed the mapped Dolphin checks with **1, 2 and 100** app registrations. The last trial used two visible managed files and one unregistered control with 98 additional database entries. Each trial verified the expected colors in sorted order before and after the F2 rename, preserved identity and modification time, identical generated rules and one receipt for Orbit resolving to Circle. These observations establish no guarantee for a view containing 100 icons. Full lookup and the independently checked marker remain essential. Fast lookup can still report a different app's type.
+
+## Portable guest check
+
+Run `2c59e304b95f`, 15:48:54 UTC, Dockerfile `d4197f758776`, passed **64/64** in Debian (4.266 s), Fedora (7.338 s) and Ubuntu (4.264 s). The [portable lab](../getting-started.md#check-content-based-icons-in-fedora) was built inside each image. Its noninteractive mode used a private D-Bus session and `gio open`. An unknown control was rejected. Orbit and Diamond each generated exactly one receipt and resolved to Circle and Diamond respectively. This checks the archive and dispatch. The live Wayland appearance and input path remain untested.
+
+## Foreground watcher and delayed Trash metadata
+
+The 15:51:31 UTC run, `fd8337c917f7` with Dockerfile `d4197f758776`, passed **67/67** per distribution (Debian 5.944 s, Fedora 9.231 s, Ubuntu 5.970 s). A separate watcher process began before Trash existed. The test created its subdirectories and moved the launcher, then delayed the paired metadata by 1.25 seconds after observing the incomplete move. The watcher emitted `present`, `review`, `requested` and `restored` in order. A second process using `--once` observed `pending`. The final record was managed, and SIGTERM stopped the first watcher cleanly. Separate tests held confirmation when a second Trash marker appeared and released an open descriptor after unmanagement.
+
+Fedora and Ubuntu warned about the older GLib signal API. A follow-up selects GLibUnix where available. This test runs a foreground process. The login service, notifications and actual backend authorization remain separate checks.
+
+## Live Flatpak inventory and confirmed removal
+
+Source `26530c438044` on 15 December at 15:52:19 UTC introduced native inventory checks and exposed a signal API difference. Fedora and Ubuntu passed. Debian imported the GLibUnix namespace but lacked its `signal_add` function, so the watcher failed at startup. The follow-up checks the actual function and retains the older GLib fallback.
+
+Source `b7d3567a0fe0`, 15:53:03 UTC, Dockerfile `d4197f758776`, passed **69/69** on each image. The test read installed app refs through libflatpak in the fixture’s user and available system installations. The adapter refused pre-existing builds, rechecked the approved scope, uninstalled exactly the user ref and checked the result before advancing to cleanup. Stable alone lost its eligible data. With an independent beta branch the data was retained. A document outside the app directory survived. The system locations contained no second installed test copy. Snap evidence is still synthetic.
+
+The driver supplied the approval and an isolated process environment. No unattended removal command is exposed. Additional tests blocked a stale approval after unmanagement and prevented reusing a confirmation after the backend reported an uncertain outcome. Debian warned about importing GLibUnix without an explicit version. Fedora logged the known Mesa DRI3 warning.
+
+## GTK review and directory scans
+
+Run `ae03a344304a` at 15:54:21 UTC passed 69/69 per distribution. In a separate fixture on the private X11 display, the observer recognized a GIO Trash move and the review controller opened a mapped GTK removal prompt. Closing it kept the request pending. Cancel waited for restoration. On the next request, restoration immediately before the simulated approval prevented the stale answer from advancing the record. A fresh request and approval reached the confirmed phase. There were zero backend calls from this dialog test.
+
+Run `32eea51625ed` at 15:54:58 UTC passed 70/70 per distribution. The 100-record watcher test used a single directory listing for a stable scan, then detected a duplicate marker while the other 99 records remained present. This counts directory enumerations only. Moves and mismatches still trigger separate checks. The GLib signal warnings cleared. Fedora’s Mesa DRI3 warning persisted on Xvfb.
+
+## Interrupted Flatpak installs
+
+At 15:55:57 UTC, source `22b86c2168b6` passed 70/70 per container with Dockerfile `d4197f758776`. The expanded lifecycle test stopped only the child process installing the synthetic build. Each case used a separate temporary registry. A fresh process queried the registry with `linst-status --json`.
+
+| Stop point | User Flatpak present | Managed rows | Unfinished attempts | Retry |
+| --- | --- | ---: | ---: | --- |
+| After reservation, before the backend call | No | 0 | 1 | Refused |
+| After backend install and identity verification | Yes | 0 | 1 | Refused |
+| In the transaction after deleting the intent, before inserting the row | Yes | 0 | 1 | Refused |
+
+The fixture independently removed its temporary installed copies after checking status. The attempt remained visible. No launcher was published, and the report omitted the internal token. The interrupted SQLite transaction rolled back. This test simulates abrupt process termination, without a power cut or storage failure. Explicit resolution of an abandoned attempt remains open.
+
+## Installer preview through the desktop association
+
+Run `3b7548497969` at 15:57:19 UTC passed 70/70 on all three distributions (Debian 8.066 s, Fedora 14.189 s, Ubuntu 8.343 s). Each [preview test](../../tests/unit/preview_probe.py) registered an isolated installer entry and used `gio open` on a signed app named `Field Notes 100%.linst`, an extensionless copy and a copy with trailing bytes. Each valid input reached one mapped GTK preview with the expected signer and no installation action. The invalid input reached the verification step and was rejected before mapping. No registry was created. Actual file-manager double-clicks remain separate checks.

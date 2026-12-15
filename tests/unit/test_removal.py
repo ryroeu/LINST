@@ -92,3 +92,52 @@ class RemovalTests(unittest.TestCase):
         kept = confirm(self.db, shown, self.copies, approved=False)
         self.assertEqual(kept.phase, "managed")
         self.assertEqual(kept.install_id, self.flat.install_id)
+
+    def test_native_uninstall_blocks_changed_inventory_and_stale_consent(self):
+        from linst.backends.flatpak import uninstall_confirmed
+
+        shown = plan(self.flat, self.copies)
+        confirm(self.db, shown, self.copies, approved=True)
+        actions = []
+
+        def execute(evidence):
+            return uninstall_confirmed(
+                self.db,
+                shown,
+                read=lambda _: evidence,
+                run=lambda *args: actions.append(args),
+            )
+
+        with self.assertRaises(Conflict):
+            execute(replace(self.copies, other_copies=()))
+        self.assertFalse(actions)
+        self.db.confirm_unmanage(self.db.get(self.flat.install_id))
+        with self.assertRaises(Conflict):
+            execute(self.copies)
+        self.assertFalse(actions)
+
+    def test_uncertain_exit_cannot_complete_cleanup_or_replay(self):
+        from linst.backends.flatpak import uninstall_confirmed
+
+        shown = plan(self.flat, self.copies)
+        confirm(self.db, shown, self.copies, approved=True)
+        actions = []
+
+        def execute():
+            return uninstall_confirmed(
+                self.db,
+                shown,
+                read=lambda _: self.copies,
+                run=lambda *args: actions.append(args),
+            )
+
+        with self.assertRaises(Conflict):
+            execute()
+        kept = self.db.get(self.flat.install_id)
+        self.assertEqual(kept.phase, "purging")
+        self.assertTrue(kept.last_error)
+        with self.assertRaises(Conflict):
+            execute()
+        self.assertEqual(
+            actions, [("uninstall", "--user", "--noninteractive", self.flat.target)]
+        )

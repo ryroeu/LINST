@@ -2,29 +2,19 @@
 
 import argparse
 import os
-import re
 import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
-from ..backends.flatpak import command
-from ..manifest import FLATPAK_ENTRY
+from ..backends.flatpak import command, validated_ref
 from .launcher import resolve
 from .registry import Conflict, open_registry
 
 
 def launch_argv(db, folder, path):
     record = resolve(db, folder, path)
-    ref = record.target
-    pattern = FLATPAK_ENTRY["properties"]["ref"]["pattern"]
-    if (
-        record.backend != "flatpak"
-        or record.scope != "user"
-        or not re.fullmatch(pattern, ref)
-        or ref.split("/")[1] != record.app_id
-    ):
-        raise Conflict("Unsupported or mismatched Flatpak record")
+    ref = validated_ref(record)
     if command("info", "--user", "--show-ref", ref) != ref:
         raise Conflict("User Flatpak identity mismatch")
     if resolve(db, folder, path) != record:

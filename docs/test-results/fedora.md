@@ -291,6 +291,10 @@ The modification time, file identity and contents stayed unchanged. The tester s
 
 Neither notification run refreshed the visible icon.
 
+## M0 content icons in Dolphin
+
+**Wayland trial pending.** The [private X11 results](docker.md#scaling-to-100-registrations) include a successful F2 rename without a visible ID, timestamp write or rule rebuild. The throwaway window showed two managed launchers and a control at the largest registration count. Run the [portable Fedora check](../getting-started.md#check-content-based-icons-in-fedora) to compare the actual Plasma session. No container result counts as a guest pass.
+
 ## M0 Dolphin rename timestamp
 
 **15 December 2026, 00:37 UTC · First trial passed.** Dolphin 26.12.0, `--touch` v1, `~/linst-live-qk7ma36c/filename-report.txt` (uploaded as `filename-report(4).txt`). All three initial icons matched. The rename preserved the original Circle file and marker. GIO matched the fallback for Orbit, then reported the Circle type and icon after the rule update.

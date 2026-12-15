@@ -147,21 +147,24 @@ class LinuxChecks(unittest.TestCase):
                 self.assertIn("standard::content-type: application/x-linst", result)
                 preview = cli("preview", name, "--trust", "test")
                 self.assertEqual(preview["selected"]["backend"], "flatpak")
+            display = (
+                "dbus-run-session",
+                "--",
+                "xvfb-run",
+                "-a",
+                "env",
+                "GDK_BACKEND=x11",
+                "GSK_RENDERER=cairo",
+                "GTK_A11Y=none",
+                sys.executable,
+            )
             print(
                 cmd(
-                    "dbus-run-session",
-                    "--",
-                    "xvfb-run",
-                    "-a",
-                    "env",
-                    "GDK_BACKEND=x11",
-                    "GSK_RENDERER=cairo",
-                    "GTK_A11Y=none",
-                    sys.executable,
-                    str(Path(__file__).resolve()),
-                    "--gtk-smoke",
-                    str(package),
+                    *display, str(Path(__file__).resolve()), "--gtk-smoke", str(package)
                 ).strip()
+            )
+            print(
+                cmd(*display, "/tmp/tests/unit/preview_probe.py", str(package)).strip()
             )
             # Seed a synthetic platform in the isolated user installation. No runtime
             # is exported to a LINST package. The inert fixture has no launchable runtime.
@@ -230,16 +233,107 @@ class LinuxChecks(unittest.TestCase):
             self.exercise_installed(root, cmd, registry, ref)
             print("Isolated user Flatpak install and uninstall verified.")
             self.exercise_shared_copy(root, cmd, installer, registry, app)
+            self.exercise_interrupted_installs(root, cmd, package, ref)
             package.write_bytes(package.read_bytes() + b"x")
             cli("verify", package.name, "--trust", "test", code=4)
             print(
                 "Local Flatpak signed, verified, detected with and without extension. Tampered copy refused."
             )
 
+    def exercise_interrupted_installs(self, root, cmd, package, ref):
+        """Terminate only a child installing the inert local test build."""
+        import json
+
+        self.assertEqual(ref, f"app/org.example.FieldNotes/{platform.machine()}/stable")
+        # A separate registry per case. The FLATPAK_USER_DIR remains the
+        # fixture's existing installation with its pre-seeded platform.
+        cmd("flatpak", "uninstall", "--user", "--noninteractive", ref)
+        worker = """
+import os,sys
+from pathlib import Path
+from unittest.mock import patch
+from linst import installer
+from linst.applications.registry import Registry,open_registry
+from linst.backends import flatpak
+
+if os.getuid()!=10001 or not Path.home().is_relative_to("/tmp"):
+    sys.exit("Disposable image required")
+with open_registry(create=True):
+    pass
+def stop(*args,**kwargs):
+    os._exit(73)
+owner,method={"reserved":(flatpak,"install"),"installed":(Registry,"complete_install"),
+              "transaction":(Registry,"record_install")}[sys.argv[1]]
+with patch.object(owner,method,stop):
+    installer.process(Path(sys.argv[2]),yes=True)
+"""
+        for stage in ("reserved", "installed", "transaction"):
+            prefix = (
+                "dbus-run-session",
+                "--",
+                "env",
+                f"XDG_DATA_HOME={root / stage}",
+                sys.executable,
+            )
+            cmd(*prefix, "-c", worker, stage, package.name, code=73)
+            if stage != "reserved":
+                self.assertEqual(
+                    cmd("flatpak", "info", "--user", "--show-ref", ref).strip(), ref
+                )
+            else:
+                cmd("flatpak", "info", "--user", "--show-ref", ref, code=1)
+
+            def status(prefix=prefix):
+                return json.loads(
+                    cmd(*prefix, "-m", "linst.applications.status", "--json")
+                )
+
+            first = status()
+            self.assertEqual(first["installations"], [])
+            (attempt,) = first["unfinishedInstalls"]
+            self.assertEqual(attempt["target"], ref)
+            self.assertNotIn("token", attempt)
+            self.assertFalse((root / "Applications" / attempt["launcher"]).exists())
+            cmd(*prefix, "-m", "linst.installer", package.name, "--yes", code=1)
+            self.assertEqual(status(), first)
+            if stage != "reserved":
+                cmd("flatpak", "uninstall", "--user", "--noninteractive", ref)
+                self.assertEqual(status(), first)
+            print("Interrupted", stage, "one intent, zero ownership, retry refused.")
+
+    def native_inventory(self, cmd, record):
+        import json
+
+        from linst.applications.removal import Inventory
+
+        code = """
+import sys,json
+from dataclasses import asdict
+from linst.applications.registry import open_registry
+from linst.backends.flatpak import inventory
+with open_registry() as db:
+    print(json.dumps(asdict(inventory(db.get(sys.argv[1])))))
+"""
+        data = json.loads(cmd(sys.executable, "-c", code, record.install_id))
+        for name in ("other_copies", "snapshot_ids"):
+            data[name] = tuple(data[name])
+        return Inventory(**data)
+
+    def remove_fixture(self, db, cmd, shown):
+        from linst.backends.flatpak import uninstall_confirmed
+
+        self.assertEqual(shown.record.app_id, "org.example.FieldNotes")
+        return uninstall_confirmed(
+            db,
+            shown,
+            read=lambda row: self.native_inventory(cmd, row),
+            run=lambda *args: cmd("flatpak", *args),
+        )
+
     def exercise_shared_copy(self, root, cmd, installer, registry, app):
         """Manage stable only. An independently installed beta must keep its data."""
         from linst.applications.launcher import publish
-        from linst.applications.removal import Inventory, check_purge, confirm, plan
+        from linst.applications.removal import Inventory, confirm, plan
         from linst.applications.unmanage import unmanage
 
         folder = root / "Applications"
@@ -270,20 +364,26 @@ class LinuxChecks(unittest.TestCase):
                     self.assertEqual(
                         cmd("flatpak", "info", "--user", "--show-ref", ref).strip(), ref
                     )
-                return Inventory("flatpak", "user", stable, None, other_copies=(beta,))
+                result = self.native_inventory(cmd, row)
+                self.assertEqual(
+                    result,
+                    Inventory(
+                        "flatpak", "user", stable, None, other_copies=("user:" + beta,)
+                    ),
+                )
+                return result
 
             requested = db.request_removal(row)
             shown = plan(requested, inventory())
             self.assertFalse(shown.delete_data)
-            purging = confirm(db, shown, inventory(), approved=True)
-            check_purge(purging, shown, inventory())
-            cmd("flatpak", "uninstall", "--user", "--noninteractive", stable)
+            confirm(db, shown, inventory(), approved=True)
+            cleanup = self.remove_fixture(db, cmd, shown)
             self.assertEqual(
                 cmd("flatpak", "info", "--user", "--show-ref", beta).strip(), beta
             )
             cmd("flatpak", "info", "--user", "--show-ref", stable, code=1)
             self.assertEqual(marker.read_text(), "shared")
-            db.finish_cleanup(db.backend_removed(purging))
+            db.finish_cleanup(cleanup)
         cmd(*installer, "--yes", code=1)
         with open_registry(registry) as db:
             self.assertFalse(db.installations())
@@ -312,7 +412,7 @@ class LinuxChecks(unittest.TestCase):
         """One synthetic target in a disposable, offline user installation."""
         from linst.applications.desktop import registrations
         from linst.applications.launcher import publish, trash_matches
-        from linst.applications.removal import Inventory, check_purge, review
+        from linst.applications.removal import Inventory, review
         from linst.applications.unmanage import cleanup_launcher
         from linst.applications.watcher import Observer
 
@@ -379,7 +479,9 @@ class LinuxChecks(unittest.TestCase):
                         .count(app),
                         1,
                     )
-                    return Inventory("flatpak", "user", ref, None)
+                    result = self.native_inventory(cmd, row)
+                    self.assertEqual(result, Inventory("flatpak", "user", ref, None))
+                    return result
 
                 shown = review(
                     observer,
@@ -388,21 +490,12 @@ class LinuxChecks(unittest.TestCase):
                     ask=lambda _: True,
                 )
                 self.assertTrue(shown.delete_data)
-                purging = db.get(row.install_id)
-                check_purge(db.get(row.install_id), shown, inventory())
-                cmd(
-                    "flatpak",
-                    "uninstall",
-                    "--user",
-                    "--noninteractive",
-                    "--delete-data",
-                    ref,
-                )
+                cleanup = self.remove_fixture(db, cmd, shown)
                 self.assertNotIn(
                     app,
                     cmd("flatpak", "list", "--user", "--app", "--columns=application"),
                 )
-                cleanup = db.backend_removed(purging)
+                self.assertFalse(self.native_inventory(cmd, row).present)
                 self.assertFalse(marker.exists())
                 self.assertEqual(doc.read_text(), "keep this document")
                 (target,) = trash_matches(trash, launcher, row.install_id)
@@ -420,6 +513,24 @@ class LinuxChecks(unittest.TestCase):
                 print(
                     "Verified launcher resolution, Trash request, confirmed fixture purge and document retention."
                 )
+
+    def test_portable_content_lab(self):
+        from desktop_lab import build
+
+        with TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "check-content.pyz"
+            build(Path(__file__).resolve().parents[2], archive)
+            run = subprocess.run(
+                [sys.executable, "-I", str(archive), "--self-test"],
+                check=False,
+                capture_output=True,
+                timeout=40,
+                text=True,
+            )
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            print(run.stdout.strip())
+            self.assertIn("Orbit.linstapp resolved once to Circle", run.stdout)
+            self.assertIn("Diamond.linstapp resolved once to Diamond", run.stdout)
 
     def test_content_rules_scale_and_cleanup(self):
         import time
@@ -553,6 +664,83 @@ class LinuxChecks(unittest.TestCase):
             self.assertIn(
                 events[0], {"attribute-changed", "changed", "changes-done-hint"}
             )
+
+    def test_watcher_process_before_trash_exists(self):
+        import json
+        import select
+        import time
+        from urllib.parse import quote
+
+        from test_registry import FLATPAK
+
+        from linst.applications.launcher import publish
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / ".local/share"
+            trash = data / "Trash"
+            folder = root / "Applications"
+            folder.mkdir(mode=0o700)
+            env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=str(data))
+            registry = data / "linst/linst.db"
+            with open_registry(registry, create=True) as db:
+                row = db.record_install(**FLATPAK)
+                path = publish(folder, row, association_ready=lambda _: True)
+            args = [sys.executable, "-m", "linst.applications.watch"]
+            self.assertFalse(trash.exists())
+            with subprocess.Popen(
+                args, env=env, stdout=subprocess.PIPE, bufsize=0
+            ) as worker:
+                seen = []
+
+                def wait(status):
+                    until = time.monotonic() + 5
+                    while time.monotonic() < until:
+                        ready, _, _ = select.select(
+                            [worker.stdout], [], [], max(0, until - time.monotonic())
+                        )
+                        if not ready:
+                            break
+                        line = worker.stdout.readline()
+                        self.assertTrue(line, seen)
+                        event = json.loads(line)
+                        self.assertEqual(event["installId"], row.install_id)
+                        seen.append(event["status"])
+                        if seen[-1] == status:
+                            return
+                    self.fail(f"Missing {status} in {seen}")
+
+                try:
+                    wait("present")
+                    for folder in (trash / "files", trash / "info"):
+                        folder.mkdir(mode=0o700, parents=True)
+                    moved = path.rename(trash / "files" / "synthetic")
+                    wait("review")
+                    # Publish metadata after both initial coalescing timers expired.
+                    time.sleep(1.25)
+                    info = trash / "info/synthetic.trashinfo"
+                    info.write_text(
+                        f"[Trash Info]\nPath={quote(str(path))}\nDeletionDate=2026-12-15T12:00:00\n"
+                    )
+                    wait("requested")
+                    pending = json.loads(
+                        subprocess.check_output([*args, "--once"], env=env, timeout=5)
+                    )
+                    self.assertEqual(pending["status"], "pending")
+                    moved.rename(path)
+                    info.unlink()
+                    wait("restored")
+                finally:
+                    worker.terminate()
+                    try:
+                        worker.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        worker.kill()
+                        raise
+                self.assertEqual(worker.returncode, 0)
+                print("Watcher process with late Trash metadata:", seen)
+            with open_registry(registry) as db:
+                self.assertEqual(db.get(row.install_id).phase, "managed")
 
     def test_gio_trash_watcher(self):
         from gi.repository import GLib
@@ -694,13 +882,20 @@ def exercise_dialogs(package):
     from linst.applications.removal import Inventory, plan
     from linst.arch import select
 
-    def choose(prompt, action, expected):
+    def choose(prompt, action, expected, before=None):
         fired = []
 
         def press():
             if not prompt.window.get_mapped():
                 return True
             fired.append(True)
+            if before is not None:
+                try:
+                    before()
+                except (ValueError, OSError, RuntimeError) as exc:
+                    fired.append(exc)
+                    prompt.window.close()
+                    return False
             if action == "close":
                 prompt.window.close()
             else:
@@ -711,8 +906,12 @@ def exercise_dialogs(package):
         timer.set_callback(lambda *_: press())
         timer.attach(prompt.loop.get_context())
         try:
-            if prompt.run() is not expected or not fired:
+            answer = prompt.run()
+            if len(fired) > 1:
+                raise fired[-1]
+            if answer is not expected or not fired:
                 raise RuntimeError(f"Unexpected result from {action}")
+            return answer
         finally:
             timer.destroy()
 
@@ -724,6 +923,8 @@ def exercise_dialogs(package):
         if (
             preview.accept is not None
             or preview.values["Signed by"].get_text() != signing.LABEL
+            or preview.values["Application ID"].get_text() != manifest["id"]
+            or preview.values["Target"].get_text() != item["ref"]
         ):
             raise RuntimeError("Invalid preview controls")
         choose(preview, "close", None)
@@ -764,6 +965,86 @@ def exercise_dialogs(package):
             if db.get(row.install_id) != row:
                 raise RuntimeError("Dialog changed registry without a controller")
     print("GTK preview, install choices and removal choices verified.")
+    # Drive a separate synthetic installation through the real review controller.
+    # This never calls a backend, including on the simulated affirmative answer.
+    from linst.applications.launcher import publish, trash_matches
+    from linst.applications.removal import review
+    from linst.applications.watcher import Observer
+
+    with TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        folder = base / "Applications"
+        folder.mkdir(mode=0o700)
+        trash = base / "data/Trash"
+        trash.parent.mkdir(mode=0o700)
+        with (
+            open_registry(base / "db/linst.db", create=True) as db,
+            Observer(db, folder, trash) as observer,
+        ):
+            row = db.record_install(
+                app_id="org.example.Dialog",
+                display_name="Dialog test",
+                version="1",
+                backend="flatpak",
+                scope="user",
+                target=f"app/org.example.Dialog/{platform.machine()}/stable",
+                icon_key="sample",
+                mime_type="application/x-linst-app",
+                launcher="Dialog.linstapp",
+            )
+            key = row.install_id
+            path = publish(folder, row, association_ready=lambda _: True)
+            if observer.reconcile(key) != "present":
+                raise RuntimeError("Missing original launcher")
+
+            def move():
+                subprocess.run(
+                    ["gio", "trash", str(path)],
+                    check=True,
+                    timeout=5,
+                    env=dict(os.environ, HOME=tmp, XDG_DATA_HOME=str(trash.parent)),
+                )
+                if observer.reconcile(key) != "requested":
+                    raise RuntimeError("Missing Trash request")
+
+            def restore():
+                (target,) = trash_matches(trash, path, key)
+                target.rename(path)
+                (trash / "info" / (target.name + ".trashinfo")).unlink()
+
+            def ask(action, expected, before=None):
+                return review(
+                    observer,
+                    key,
+                    inventory=lambda _: Inventory("flatpak", "user", row.target, None),
+                    ask=lambda shown: choose(
+                        dialog.removal(shown), action, expected, before
+                    ),
+                )
+
+            move()
+            if ask("close", None) is not None or observer.reconcile(key) != "pending":
+                raise RuntimeError("Dismissal lost the request")
+            if (
+                ask("cancel", False) is not None
+                or observer.reconcile(key) != "awaiting-restore"
+            ):
+                raise RuntimeError("Explicit cancel did not pause the request")
+            restore()
+            if observer.reconcile(key) != "restored":
+                raise RuntimeError("Could not resume after cancellation")
+            move()
+            if (
+                ask("accept", True, restore) is not None
+                or db.get(key).phase != "managed"
+            ):
+                raise RuntimeError("A stale prompt advanced a restored launcher")
+            move()
+            if ask("accept", True) is None or db.get(key).phase != "purging":
+                raise RuntimeError("Fresh approval was lost")
+            print(
+                "GTK handoff: dismissed, cancelled, restored during approval, fresh approval. Backend calls: zero."
+            )
 
 
 def main():
@@ -790,7 +1071,9 @@ def main():
         sys.exit("Expected an unprivileged test user")
     Path.home().mkdir(mode=0o700, exist_ok=True)
     if distro == "fedora" and os.getenv("LINST_DOLPHIN_TRIAL") in {"1", "2"}:
-        counts = ("1", "2") if os.getenv("LINST_DOLPHIN_TRIAL") == "2" else ("1",)
+        counts = (
+            ("1", "2", "100") if os.getenv("LINST_DOLPHIN_TRIAL") == "2" else ("1",)
+        )
         for count in counts:
             subprocess.run(
                 [

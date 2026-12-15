@@ -4,7 +4,7 @@ LINST (Linux Install) is a proposed cross-distro standard for installing desktop
 
 The spec defines what users see and do. Existing technologies such as Flatpak, Snap, and AppImage would handle the app itself behind the same install and uninstall workflow.
 
-**Project status** · M0 desktop trials continue. A [v0 working draft](spec/linst-v0.md), Flatpak packaging CLI, SQLite registry and headless launcher tests are available. The full desktop workflow, Snap integration and white paper remain open.
+**Project status** · M0 desktop trials continue. The [v0 working draft](spec/linst-v0.md), Flatpak packaging CLI, GTK prompts and [SQLite registry and watcher](docs/registry.md) are available for isolated testing. [Docker results](docs/test-results/docker.md) cover Debian 13, Fedora 45 and Ubuntu 26.10 on arm64. The full desktop workflow, Snap integration and white paper remain open.
 
 ## The proposed user experience
 

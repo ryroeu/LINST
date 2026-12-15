@@ -30,7 +30,9 @@ def registrations(records, *, exact=False, executable, content=False):
         sample = encode(records[0].install_id)
         prefix = sample.split(records[0].install_id.encode(), 1)[0].decode()
         fallback = ET.SubElement(root, "mime-type", type=SHARED)
-        magic = ET.SubElement(fallback, "magic", priority="60")
+        # Both registered and unknown canonical markers need high-priority
+        # matches even when GIO has more glob candidates than it can retain.
+        magic = ET.SubElement(fallback, "magic", priority="80")
         ET.SubElement(magic, "match", type="string", value=prefix, offset="0")
     for record in records:
         name = record.launcher

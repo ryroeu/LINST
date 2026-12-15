@@ -4,11 +4,11 @@ title: Launcher architecture
 
 # How a LINST launcher should work
 
-**M0 recommendation for review · 14 December 2026**
+**M0 recommendation for review · 15 December 2026**
 
 Use a small, non-executable data file in `~/Applications` for every managed installation. One launcher handler opens all of these files. Each launcher identifies a single installation. The [per-user SQLite registry](registry.md) maps the installation ID to a backend target. Keep the desktop-specific work confined to displaying the correct icon and registering the file type.
 
-**Prototype recommendation.** Use a shared launcher type with per-file icons on Cinnamon and GNOME. On KDE, use an app-specific file type and a short local key in the filename to display each app’s icon. Keep the same data format, handler and ownership rules on every desktop. The [Fedora trials](test-results/fedora.md) support this choice for the prototype. The release filename convention remains open.
+**Prototype recommendation.** Use `Field Notes.linstapp` on all three desktops. Keep the installation ID inside the file. On Cinnamon and GNOME, use the shared launcher type with a per-file icon. On KDE, test [content-based icon selection](test-results/docker.md#content-based-launcher-icons) in the Fedora Wayland guest. It passed the private Dolphin X11 trials. Keep the compound suffix as a fallback pending confirmation in Plasma.
 
 ## What the user sees
 
@@ -16,20 +16,22 @@ Use a small, non-executable data file in `~/Applications` for every managed inst
 | --- | --- | --- |
 | Downloaded installer | `Downloads/Field Notes.linst` | `linst-install` verifies the package and shows the install dialog. |
 | Installed launcher | `~/Applications/Field Notes.linstapp` | `linst-launch` looks up the managed installation and starts it as the current user. |
-| Proposed Dolphin variant | `~/Applications/Field Notes.a7d42f.linstapp` | The same handler starts the same app. The extra suffix selects an icon. |
+| Earlier Dolphin fallback | `~/Applications/Field Notes.a7d42f.linstapp` | The same handler starts the same app. The extra suffix selects an icon. |
 
 The last two rows are alternatives. The user gets one launcher. Deleting the downloaded installer does not uninstall the app. A developer supplies one icon through the [packaging project](cli/project.md). Neither the developer nor the package chooses a desktop-specific command, suffix or MIME rule.
 
 ## Why this design
 
-| Candidate | What the VM tests showed | Recommendation |
+| Candidate | Observed behavior | Recommendation |
 | --- | --- | --- |
 | Executable `.desktop` in the user's folder | [Nemo](test-results/debian.md) launched it. [Dolphin](test-results/fedora.md) asked what to do. [Files](test-results/ubuntu.md) opened an editor. | Reject as the common user-facing launcher. A desktop entry still registers the handler behind the scenes. |
 | Local `Type=Link` pointing to a data file | Dolphin opened folder targets. Opening the editor target required **Open as File**. | Reject the extra layer. |
 | Direct data file with one registered handler | All three desktops displayed the shared calculator icon and reached the target on first click in the registration-first v2 trial. | Use this activation path everywhere. |
 | One type plus GIO per-file icon metadata | Nemo and Files showed the two custom icons. Dolphin showed the generic calculator even after refresh. | Use on the tested Cinnamon and GNOME desktops. |
 | Plain `.linstapp` filenames with `user.mime_type` | [Dolphin 26.12.0](test-results/fedora.md#m0-extended-attributes-in-dolphin) showed the same generic icon for both tagged files and the untagged control. Both attributes read back correctly. | Do not rely on this attribute alone for KDE icons. |
-| One type per app with a compound suffix | Dolphin displayed two distinct icons, opened both probes through one handler and preserved the compound suffix during ordinary rename. | Prototype on KDE only. The extra suffix and registrations stay local to that desktop. |
+| One type per app with a compound suffix | Dolphin displayed two distinct icons, opened both probes through one handler and preserved the compound suffix during ordinary rename. | Keep as a fallback if content matching fails in the Plasma guest. |
+| Literal launcher filename | Dolphin could request a file-type change on rename. After a rebuild it still displayed the fallback until a reload or timestamp update. | Keep for comparison. |
+| Content match on the installation marker | In the private Fedora X11 test, Orbit retained Circle’s icon and resolved to Circle with 1, 2 and 100 registrations. | First candidate for the Wayland trial. |
 
 These probes launched folders or prepared editor documents. Launching the actual Flatpak and Snap apps through a registry-backed handler remains an implementation test.
 
@@ -58,13 +60,11 @@ The existing [backend interface](development-plan.md#architecture) would need a 
 
 **Common path.** Register shared types once. On Nemo and Files, apply `metadata::custom-icon` to the launcher using a persistent local copy of the app icon. Test the icon again after rename, restoration and login. Keep that copy independent of the downloaded installer.
 
-**Dolphin prototype.** Generate one stable, collision-checked icon key per app locally. The short key in the example is illustrative. A more specific pattern such as `*.a7d42f.linstapp` selects the app's type and icon. A shared `*.linstapp` registration remains available. All types point to one handler. Changing a suffix must never switch the app selected by the registry.
+**Dolphin prototype.** The [renderer](../src/linst/applications/desktop.py) emits the same `*.linstapp` filename pattern at weight 50 for every registered type. Matching the shared marker prefix at priority 80 selects the generic type for an unknown canonical ID. Matching a complete managed marker before its newline at priority 90 selects the app icon. Each type points to the same launcher handler. The app ID and filename play no part in icon selection. Current content matching depends on the byte layout emitted by [the marker encoder](../src/linst/applications/launcher.py). The indented JSON example above illustrates the fields only.
 
-For N distinct apps, the candidate adds N type definitions and N icon assets, plus N associations in one handler entry. Keep the generated definitions in a LINST-owned XML file. Regenerate from live references, update the databases once per batch and check the resulting mappings. Preserve unrelated associations and user defaults. Avoid deriving registration names from publisher-supplied filenames.
+This design adds one local type, one association and one icon per installation. A verified rename changes the SQLite row but produces byte-identical registration files. Compare the desired set before rebuilding. Preserve unrelated associations and user defaults. Keep the shared rule whenever the last individual rule is removed. A copied marker could display the original icon outside the managed directory. Full and fast MIME lookups can disagree. Neither lookup authorizes activation or removal.
 
-**Exact filename alternative under test.** The [Dolphin filename probe](getting-started.md#test-exact-launcher-filenames-in-dolphin) replaces the compound pattern with a literal name such as `Circle.linstapp` and uses `*.linstapp` for the shared fallback. This keeps the visible name short but requires updating the rule after a verified rename. The rules also match same-named files outside the managed directory. Keep the installation ID and registry checks independent of icon selection. Before adoption, evaluate stale icons, duplicate names, case differences and names containing pattern characters. Use the shared fallback whenever an exact rule cannot be represented safely.
-
-**Filename trade-off.** In the Fedora screenshot, even the short name `Circle.253b0f.linstapp` wrapped onto two lines. Dolphin selected only the base name during the ordinary rename test. For the prototype, keeping distinct app icons and preserving the suffix during rename justify the extra text. Review real app names such as `GIMP.336b1c.linstapp` and `Inkscape.ca4fff.linstapp` before committing to a release convention. If per-app rules prove too costly or fragile, keep the shared launcher and offer a generic LINST icon as a degraded mode. Record the per-app icon requirement as unmet until a replacement passes. Switching desktops with the same home directory must never create a second managed installation.
+**Why the filename experiments remain fallbacks.** The compound suffix wrapped even a short name onto two lines. A literal filename rule needed a rebuild after rename. The [30-second X11 comparison](test-results/docker.md#f2-rename-inside-dolphin) left Orbit green until modification time advanced. The new candidate requires no timestamp write. See [the scale trial](test-results/docker.md#scaling-to-100-registrations) for the failed low-priority fallback and the revised rule.
 
 **Timing.** On Ubuntu, waiting eight minutes after the folder opened failed. Waiting six seconds before creating the first launcher after registering a type succeeded twice, including an immediate double-click. Retain the six-second condition for the prototype's new-type tests. Reuse an existing verified association without adding a delay to every installation. Test separately with a folder already open. Avoid changing timestamps on users' downloaded files.
 
@@ -90,8 +90,8 @@ Only confirmed LINST deletion and explicit `linst-unmanage` end ownership. Remov
 
 ## What remains to decide
 
-1. The [exact filename trials](test-results/fedora.md#m0-exact-filenames-in-dolphin) showed distinct initial icons with plain filenames. After a rename, GIO reported the new mapping but Dolphin kept the fallback icon until reload in v2. Orbit remained green in both [notification trials](test-results/fedora.md#m0-dolphin-rename-notification). All recorded launches reached Circle. In the [first timestamp trial](test-results/fedora.md#m0-dolphin-rename-timestamp), Orbit stayed green through a short wait and appeared blue after a modification time update. [Repeat with a longer wait](getting-started.md#test-an-orbit-timestamp-change) to check for a delayed refresh. A timestamp change could affect date sorting or trigger a watcher event. Keep the compound suffix as a fallback during evaluation. Separately verify that the shared handler rejects unknown and removed installations.
-2. Check the visible suffix with real app names and icons before fixing the release convention. Keep desktop-specific registration details outside the distribution manifest.
+1. Run the [content-based icon trial](getting-started.md#check-content-based-icons-in-fedora) in the Fedora Wayland guest and record any warnings, activation failures or incorrect icons. The [earlier exact-name experiment](test-results/fedora.md#m0-exact-filenames-in-dolphin) remains a useful comparison.
+2. Check real app icons, unknown markers, renamed files and the final registration cleanup on a new login. Keep desktop-specific details outside the distribution manifest.
 3. Exercise two real apps through the registry-backed handler. Remove one, then rename, trash, restore and launch the survivor. Repeat after signing in again. Test recovery after the supervising process itself stops.
 4. Confirm distinct icons and direct activation together in Nemo and Files after rename and restoration. Exercise duplicate IDs and stale Trash entries in the watcher tests on all three desktops.
 

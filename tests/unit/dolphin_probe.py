@@ -37,14 +37,15 @@ def observe(stage):
 
 
 def content_trial(folder, data, svg, handler):
-    """Check ID dispatch with one or two installations and an unknown control."""
+    """Check ID dispatch with 1, 2 or 100 registrations and an unknown control."""
     from uuid import uuid4
 
     from test_registry import SNAP
 
     from linst.applications.launcher import encode, resolve
 
-    multiple = os.getenv("LINST_CONTENT_COUNT") == "2"
+    count = int(os.environ["LINST_CONTENT_COUNT"])
+    multiple = count > 1
     home = folder.parent
     with (
         open_registry(home / "db/linst.db", create=True) as db,
@@ -55,6 +56,20 @@ def content_trial(folder, data, svg, handler):
         colors = {key: "#1464dd", "fallback": "#14834a"}
         if multiple:
             colors[db.record_install(**SNAP).install_id] = "#ee7923"
+        # Register extra IDs for the scale trial, leaving the same three files visible.
+        visible = db.installations()
+        for i in range(2, count):
+            app_id = f"org.example.Entry{i}"
+            db.record_install(
+                **(
+                    FLATPAK
+                    | {
+                        "app_id": app_id,
+                        "launcher": f"Entry {i}.linstapp",
+                        "target": f"app/{app_id}/aarch64/stable",
+                    }
+                )
+            )
         for name, color in colors.items():
             svg(
                 "linst-" + name,
@@ -75,7 +90,7 @@ def content_trial(folder, data, svg, handler):
         command("update-mime-database", str(data / "mime"))
         command("update-desktop-database", str(apps))
         command("kbuildsycoca6")
-        for record in db.installations():
+        for record in visible:
             publish(
                 folder,
                 record,

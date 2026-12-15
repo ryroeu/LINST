@@ -59,6 +59,21 @@ A failure records an error and retains the phase. On restart, recheck external s
 - Use short writes. Recheck the revision before external work and serialize operations on the same target. Revision checks protect database changes but cannot interrupt a backend operation already in progress.
 - Before calling the backend, reserve the target and launcher in `install_intents`. After a successful call and identity check, move the intent into `installations` in one SQLite transaction. If a call fails, verification fails or the caller exits, `pending_installs()` lists attempts for review. An intent grants no ownership. Automated recovery and explicit resolution of abandoned attempts remain open.
 
+## Inspect a disposable installation
+
+Use these commands from a Linux checkout as the regular test user with an existing registry. Setup and migration are separate operations. The tools refuse to create a missing database.
+
+| Command | Behavior |
+| --- | --- |
+| `scripts/linst-status` | Read registry state for the current user. List pending desktop work, requests, errors and unfinished installs. |
+| `scripts/linst-status --json` | Return the same local management information in JSON. No backend query or journal tokens. |
+| `scripts/linst-watch --once` | Check the managed launcher folder and home Trash once. This can change the registry. |
+| `scripts/linst-watch` | Reconcile on startup and follow changes in the foreground. Stop with Control+C. |
+
+The watcher reports a JSON line on a status change. `review` means the evidence is insufficient or conflicting. `requested` records a matching Trash move. `pending` keeps an earlier request. `awaiting-restore` prevents another prompt after a decline. A single scan lacks a previously held file descriptor for a rename that took place while the watcher was stopped. Such a move requires review.
+
+Neither command runs an app or a package manager, deletes files, or grants approval. This version has no automatic notification delivery or service installation. The status command describes local records only. Review an interrupted attempt before retrying. No supported command yet clears an abandoned attempt.
+
 ## Verification
 
 The same 14 registry tests passed on all three arm64 guests on 14–15 December 2026.
