@@ -215,6 +215,7 @@ Use the gates in order for milestone sign-off. The [Docker trials](test-results/
 - [x] [Compare an unchanged wait with updating Orbit’s modification time](test-results/fedora.md#m0-dolphin-rename-timestamp). Orbit stayed green through the wait and turned blue after the timestamp update. One launch reached Circle.
 - [ ] [Repeat with a 30-second wait](getting-started.md#test-an-orbit-timestamp-change) in the same open view. Record whether the icon changes before the timestamp update.
 - [x] [Compare content matches in Dolphin on a private X display](test-results/docker.md#scaling-to-100-registrations). The installation ID stayed inside the launcher, and the icon survived F2 with 1, 2 and 100 registered types.
+- [x] [Check cleanup in the same Dolphin window](test-results/docker.md#keeping-a-second-launcher-after-cleanup). Rename, trash, restore and activate the remaining launcher, then verify the shared handler survives the last cleanup.
 - [ ] [Check the same content rules in Fedora Plasma on Wayland](getting-started.md#check-content-based-icons-in-fedora). Verify first view, warnings, icon retention and both activations.
 - [ ] Decide whether to retain the visible KDE suffix for release after testing the shared fallback and real app launchers.
 - [x] [Compare Fedora cancellation trials](test-results/fedora.md). Both the desktop terminal and the transient systemd user service displayed a KDE prompt and returned 127.
@@ -262,6 +263,7 @@ Checked items record draft implementation. The choices in the open decisions tab
 - [x] Implement the draft [container](../src/linst/container.py) and [manifest](../src/linst/manifest.py) with strict per-member headers and streaming into private, fixed paths. No general tar extraction is used.
 - [x] Package a local Flatpak, sign with Ed25519 and verify through the [CLI](cli/index.md) in all three containers. Snap export and production trust remain outside this check.
 - [x] Add a read-only verified CLI preview with host selection. The GTK preview and install prompts also run on three private X11 displays.
+- [x] [Drive the mapped GTK install dialog through the user Flatpak backend](test-results/docker.md#gtk-approval-through-flatpak) on all three images. Verify close, Cancel, Install and duplicate refusal with a test signer.
 - [ ] `linst-install`: verify the manifest's signature against the pinned key and every other file's hash, select backend and architecture, show the GTK dialog, install
 - [x] Reserve targets in SQLite before a Flatpak install, verify the installed ref and commit and complete the record before publishing a launcher. Reopen an unfinished test attempt without adopting it.
 - [x] [Interrupt an isolated Flatpak install](test-results/docker.md#interrupted-flatpak-installs) after reservation, after backend verification and during the final SQLite transaction. Confirm that restarts keep the attempt visible without adopting a target.
@@ -278,6 +280,8 @@ Checked items record draft implementation. The choices in the open decisions tab
 **Container evidence, 15 December.** [Docker results](test-results/docker.md) cover real GIO events, a private Flatpak installation, GTK prompts, and separate registry and cleanup steps. Full desktop gates below stay open.
 
 - [x] Verify a launcher against the database and installed user Flatpak ref with `linst-launch --check`. Block activation during a removal request.
+- [x] [Test failed writes and name collisions](test-results/docker.md#launcher-publication-failures) before publishing a launcher.
+- [ ] Check abrupt termination during publication and recovery of leftover staging files.
 - [x] Observe rename, Trash and restore with a GIO monitor in a disposable home. Retain requests after emptying Trash and reject duplicate and stale markers.
 - [x] Check shared Flatpak data with two branches. Preserve data used by the second branch. Check that unmanagement leaves the installed app intact.
 - [x] Distinguish GTK dismissal, cancellation and approval. Display the all-account warning and exact snapshot sets for simulated Snap evidence.

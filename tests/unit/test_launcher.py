@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from contextlib import ExitStack
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -72,6 +73,44 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             publish(self.folder, self.row, association_ready=lambda row: False)
         self.assertFalse(self.path.exists())
+        self.assertEqual(self.db.get(self.key), self.row)
+
+    def test_publication_sync_failure_leaves_name_available_for_retry(self):
+        self.path.unlink()
+
+        def fail_sync(fd):
+            self.assertFalse(os.path.lexists(self.path))
+            self.assertEqual(os.fstat(fd).st_size, len(encode(self.key)))
+            raise OSError("Unable to sync launcher")
+
+        with (
+            patch("os.fsync", side_effect=fail_sync),
+            self.assertRaisesRegex(OSError, "Unable to sync"),
+        ):
+            publish(self.folder, self.row, association_ready=lambda _: True)
+        self.assertEqual(list(self.folder.iterdir()), [])
+        self.assertTrue(self.db.get(self.key).desktop_pending)
+        path = publish(self.folder, self.row, association_ready=lambda _: True)
+        self.assertEqual(resolve(self.db, self.folder, path), self.row)
+        self.assertEqual(path.stat().st_nlink, 1)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_publication_preserves_a_racing_symlink(self):
+        self.path.unlink()
+        other = self.folder.parent / "other"
+        other.write_bytes(b"keep")
+        link = os.link
+
+        def compete(candidate, destination):
+            self.assertEqual(candidate.read_bytes(), encode(self.key))
+            self.path.symlink_to(other)
+            return link(candidate, destination)
+
+        with patch("os.link", side_effect=compete), self.assertRaises(FileExistsError):
+            publish(self.folder, self.row, association_ready=lambda _: True)
+        self.assertEqual(list(self.folder.iterdir()), [self.path])
+        self.assertEqual(self.path.readlink(), other)
+        self.assertEqual(other.read_bytes(), b"keep")
         self.assertEqual(self.db.get(self.key), self.row)
 
     def test_rename_retains_id_and_blocks_stale_activation(self):

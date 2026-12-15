@@ -216,7 +216,15 @@ class LinuxChecks(unittest.TestCase):
                 package.name,
             )
             self.assertFalse(json.loads(cmd(*installer))["installed"])
-            installed = json.loads(cmd(*installer, "--yes"))
+            print(
+                cmd(
+                    *display,
+                    "/tmp/tests/unit/preview_probe.py",
+                    "--dialog",
+                    str(package),
+                ).strip()
+            )
+            installed = json.loads((root / "install-receipt.json").read_text())
             self.assertTrue(installed["installed"])
             self.assertTrue(installed["desktopPending"])
             cmd(*installer, "--yes", code=1)
@@ -225,7 +233,9 @@ class LinuxChecks(unittest.TestCase):
                 self.assertEqual(row.install_id, installed["installId"])
                 self.assertEqual(row.target, f"app/{app}/{arch}/stable")
                 self.assertEqual(db.pending_installs(), [])
-            print("Verified staged install, one ownership record, repeat refused.")
+            print(
+                "GTK close and Cancel left no app or intent. Install verified, one ownership record, repeat refused."
+            )
             ref = f"app/{app}/{arch}/stable"
             self.assertEqual(
                 cmd("flatpak", "info", "--user", "--show-ref", ref).strip(), ref

@@ -82,6 +82,8 @@ This design adds one local type, one association and one icon per installation. 
 
 Only confirmed LINST deletion and explicit `linst-unmanage` end ownership. Remove an app-specific icon and type only after the last reference is released. Retain the shared handler and base type while LINST is installed. Renaming, restoring or merely trashing a launcher must never deregister a type.
 
+The [private Dolphin cleanup test](test-results/docker.md#keeping-a-second-launcher-after-cleanup) checked this sequence with two synthetic installations. The second icon survived rename and restoration. The shared handler remained after both apps were unmanaged. The test harness rebuilt the registrations explicitly. The installed service still needs to perform and verify those steps.
+
 ## What the Fedora tests establish
 
 - **Registration cost.** At 100 types, the median repeat rebuild took 4.3 ms and the synthetic data grew by 108.3 KiB. These figures cover the isolated database tools and test assets.

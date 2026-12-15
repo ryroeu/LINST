@@ -2,6 +2,7 @@
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,71 @@ def receive(path, receipt):
         result.update(rejected=True)
     with receipt.open("a") as out:
         print(json.dumps(result), file=out)
+
+
+def exercise_install(package):
+    """Drive only the synthetic Field Notes package in the Docker test home."""
+    from gi.repository import GLib
+
+    from linst import dialog, installer
+    from linst.applications.registry import open_registry
+    from linst.backends import flatpak
+
+    home = Path.home()
+    data = home / ".local/share"
+    if (
+        package.resolve() != home / "renamed"
+        or os.environ.get("XDG_DATA_HOME") != str(data)
+        or os.environ.get("FLATPAK_USER_DIR") != str(data / "flatpak")
+        or os.environ.get("LINST_TEST_PROFILE") != str(home / "test-keys")
+    ):
+        raise RuntimeError("Unexpected install fixture")
+    app = "org.example.FieldNotes"
+    ref = f"app/{app}/{platform.machine()}/stable"
+    original = dialog.Prompt.run
+
+    def drive(prompt):
+        if (
+            prompt.window.get_title() != "Install application"
+            or prompt.values["Application ID"].get_text() != app
+            or prompt.values["Target"].get_text() != ref
+            or prompt.values["Signed by"].get_text() != "LINST test signer"
+            or prompt.values["Backend"].get_text() != "Flatpak · this user"
+            or prompt.window.get_default_widget() != prompt.cancel
+            or prompt.accept.get_label() != "Install"
+        ):
+            raise RuntimeError("Unexpected confirmation dialog")
+
+        def respond():
+            if not prompt.window.get_mapped():
+                return True
+            actions.append(choice)
+            if choice == "close":
+                prompt.window.close()
+            elif choice == "cancel":
+                prompt.cancel.emit("clicked")
+            else:
+                prompt.accept.emit("clicked")
+            return False
+
+        GLib.timeout_add(40, respond)
+        return original(prompt)
+
+    actions = []
+    with patch.object(dialog.Prompt, "run", drive):
+        for choice in ("close", "cancel", "install"):
+            result = installer.process(package, dialog=True)
+            if choice != "install":
+                with open_registry() as db:
+                    if db.installations() or db.pending_installs():
+                        raise RuntimeError("Dismissal changed registry state")
+                if result["installed"] or flatpak.any_copy(app):
+                    raise RuntimeError("Dismissal installed the fixture")
+    if actions != ["close", "cancel", "install"] or not result["installed"]:
+        raise RuntimeError(f"Unexpected dialog actions: {actions}")
+    # Keep display diagnostics out of the structured result.
+    with (home / "install-receipt.json").open("x") as receipt:
+        json.dump(result, receipt)
 
 
 def test_open(package):
@@ -133,5 +199,7 @@ if __name__ == "__main__":
         sys.exit("Requires the isolated display and home in the LINST image")
     if len(sys.argv) == 3 and sys.argv[1] == "--open":
         receive(Path(sys.argv[2]), Path.home() / "preview-receipts")
+    elif len(sys.argv) == 3 and sys.argv[1] == "--dialog":
+        exercise_install(Path(sys.argv[2]))
     else:
         test_open(Path(sys.argv[1]))

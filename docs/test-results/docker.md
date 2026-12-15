@@ -6,6 +6,42 @@ title: Docker Desktop test results
 
 ## Latest verified run · 15 December 2026
 
+**77/77 per image, 231 successful test executions.** Python snapshot `09f0f656dd15` passed twice with 69 unit tests and eight integration tests per image. The first run used Dockerfile `a2d8a30870f4` and included additional Fedora Dolphin checks before the timed suite. The second restored the normal recipe `d4197f758776`. The Mac passed 69 tests and 28 subtests.
+
+| Linux arm64 | 16:34:11 UTC · optional checks enabled | 16:36:53 UTC · normal |
+| --- | ---: | ---: |
+| Debian 13 slim | 8.426 s | 8.321 s |
+| Fedora 45 | 17.335 s | 17.537 s |
+| Ubuntu 26.10 | 8.768 s | 8.667 s |
+
+The [Fedora guest lab](../getting-started.md#check-content-based-icons-in-fedora) now builds `dist/check-content.pyz` with SHA-256 `6c2da4a1bd6fb7575c0d6f40fc74238a31cf66ec876bfa98804c92594826e23a`. Its automated GIO self-test passed on each image. The interactive Wayland check remains open.
+
+### Launcher publication failures
+
+The [publisher](../../src/linst/applications/launcher.py) writes and syncs a private candidate inside the destination directory before linking it to the final name. [Two tests](../../tests/unit/test_launcher.py) inject a sync error and a competing symlink. The first left no final file and allowed a successful retry. The second preserved the link and its target. Both retained the ownership record and pending desktop setup.
+
+The filesystem must support hard links. A process killed between linking and unlinking the staged name could leave two links to a complete marker. The reader rejects multiple links. Recovery from that specific interruption and power loss remains open.
+
+### GTK approval through Flatpak
+
+The [dialog test](../../tests/unit/preview_probe.py) drove three mapped GTK windows through the installer using a signed, extensionless Field Notes package. It checked the displayed application ID, target, signer, user scope and the default Cancel button. Window close and Cancel each left the isolated SQLite registry without an installation or pending attempt. Native Flatpak inventory found no copy after either action. Selecting Install invoked the real user backend, verified the ref and commit and created one managed row with desktop publication pending. A repeated installation was refused.
+
+At 16:31:47 UTC, snapshot `cdb80fa25202` passed on Debian and Ubuntu. Fedora’s helper exited successfully but the harness could not parse its standard output as JSON. Snapshot `1ec18aac0f01` at 16:32:50 UTC wrote the result to an exclusive JSON file in the test home and passed **75/75 on each distribution**. Fedora’s output included Mesa diagnostics. The fixture also logged a missing remote runtime ref with the synthetic platform already installed and denied namespace creation. No container privileges were increased. The test verifies installation and inventory, leaving application startup open.
+
+### Keeping a second launcher after cleanup
+
+At 16:24:41 UTC, snapshot `123e054cfb63` with Dockerfile `a2d8a30870f4` passed 75/75 per image plus the Fedora [Dolphin trials](../../tests/unit/dolphin_probe.py) with 1, 2 and 100 registrations. The two-app trial kept the same Dolphin window open on a private X11 display.
+
+1. F2 renamed Circle to Orbit. Activating Orbit produced one receipt for Circle. The fixture explicitly unmanaged Circle, removed its test icon, rebuilt the registrations and verified the old association was gone. Only green Control and orange Diamond remained visible.
+2. F2 renamed Diamond to Amber. The regenerated rules were identical. GIO moved Amber to the test Trash and the observer recorded a removal request.
+3. The test moved the paired file back and cleared its temporary Trash metadata. The observer cancelled the request. Amber kept the same file identity, modification time and orange icon. Enter produced exactly one additional receipt, which resolved to Diamond.
+
+These are synthetic registry entries. The harness performs the icon and association cleanup explicitly. This run covers neither a Plasma Wayland session nor Dolphin’s Restore menu. It does not uninstall a real app.
+
+The 16:34:11 UTC repeat also explicitly unmanaged Amber and removed its test icon. The database had no installations left. The last app type lost its association, the shared type retained its handler and the only file left in the folder was the green Control. All three registration counts passed again.
+
+### Earlier baseline
+
 **75/75 per image, 225 successful test executions.** The 15:58:17 UTC run used Python snapshot `9d483ab4d88c` and Dockerfile `d4197f758776`. The same 67 unit tests and eight Linux integration tests ran in each container. Timings below cover the suite, excluding image builds. A separate Mac run passed 67 tests and 28 subtests. The optional Dolphin probes were disabled for this run.
 
 | Linux arm64 | Suite result | Time |

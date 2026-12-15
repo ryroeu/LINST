@@ -6,6 +6,7 @@ import re
 import stat
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import unquote_to_bytes
 from uuid import UUID
 
@@ -99,11 +100,17 @@ def publish(folder: Path, record, *, association_ready):
         raise ValueError("Launcher association is not ready")
     data = encode(record.install_id)
     path = folder / record.launcher
-    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    with os.fdopen(fd, "wb") as file:
-        file.write(data)
-        file.flush()
-        os.fsync(file.fileno())
+    # Keep incomplete bytes outside the watcher's top-level marker scan.
+    # Link only a fully written file, without replacing an occupied name.
+    with TemporaryDirectory(prefix=".linst-", dir=folder) as staging:
+        candidate = Path(staging) / "marker"
+        fd = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, "wb") as file:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        os.link(candidate, path)
+        candidate.unlink()
     return path
 
 

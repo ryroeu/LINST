@@ -81,15 +81,19 @@ def content_trial(folder, data, svg, handler):
                 db.installations(), content=True, executable="/usr/bin/python3"
             )
 
-        xml, desktop, types = render()
-        apps = data / "applications"
-        (data / "mime/packages/content.xml").write_bytes(xml)
-        (apps / "linst-trial.desktop").write_text(
-            desktop.replace(" %f", f" -I {handler} %f")
-        )
-        command("update-mime-database", str(data / "mime"))
-        command("update-desktop-database", str(apps))
-        command("kbuildsycoca6")
+        def refresh():
+            xml, desktop, types = render()
+            apps = data / "applications"
+            (data / "mime/packages/content.xml").write_bytes(xml)
+            (apps / "linst-trial.desktop").write_text(
+                desktop.replace(" %f", f" -I {handler} %f")
+            )
+            command("update-mime-database", str(data / "mime"))
+            command("update-desktop-database", str(apps))
+            command("kbuildsycoca6")
+            return xml, desktop, types
+
+        xml, desktop, types = refresh()
         for record in visible:
             publish(
                 folder,
@@ -104,7 +108,18 @@ def content_trial(folder, data, svg, handler):
         control = folder / "Control.linstapp"
         control.write_bytes(encode(str(uuid4())))
 
-        def sample(stage):
+        def sample(stage, selected="Circle"):
+            labels = {"Control": control.name}
+            colors = {GREEN: "Control"}
+            if key in types:
+                colors[BLUE] = "Circle"
+                labels["Circle"] = db.get(key).launcher
+            orange = (238, 121, 35)
+            if multiple and visible[1].install_id in types:
+                colors[orange] = "Diamond"
+                labels["Diamond"] = db.get(visible[1].install_id).launcher
+            if sorted(p.name for p in folder.iterdir()) != sorted(labels.values()):
+                raise RuntimeError("Unexpected launcher files")
             for path in sorted(folder.iterdir()):
                 listing = command(
                     "gio",
@@ -127,9 +142,9 @@ def content_trial(folder, data, svg, handler):
                 if fields["standard::content-type"] != expected:
                     raise RuntimeError("Wrong full MIME match")
             frame = ImageGrab.grab(xdisplay=os.environ["DISPLAY"])
-            colors = {BLUE: "Circle", GREEN: "Control"}
-            if multiple:
-                colors[(238, 121, 35)] = "Diamond"
+            for rgb in {BLUE, orange} - colors.keys():
+                if sum(p == rgb for p in frame.get_flattened_data()) >= 50:
+                    raise RuntimeError("Removed icon still visible")
             centers = {}
             totals = {}
             for idx, rgb in enumerate(frame.get_flattened_data()):
@@ -146,13 +161,10 @@ def content_trial(folder, data, svg, handler):
             order = sorted(
                 centers, key=lambda name: (centers[name][1] // 10, centers[name][0])
             )
-            names = [
-                ("Orbit" if name == "Circle" and stage == "renamed" else name)
-                for name in order
-            ]
+            names = [labels[name] for name in order]
             if names != sorted(names):
                 raise RuntimeError("Unexpected icon order")
-            return centers["Circle"]
+            return centers[selected]
 
         manager = subprocess.Popen(["openbox", "--sm-disable"])
         time.sleep(1)
@@ -171,17 +183,24 @@ def content_trial(folder, data, svg, handler):
                 "--class",
                 "dolphin",
             )
-            command("xdotool", "windowactivate", "--sync", window)
-            command("xdotool", "mousemove", str(x), str(y))
-            time.sleep(0.3)
-            command("xdotool", "click", "1")
-            time.sleep(0.5)
-            command("xdotool", "key", "F2")
-            time.sleep(0.6)
-            command("xdotool", "type", "--delay", "100", "Orbit")
-            time.sleep(0.5)
-            command("xdotool", "key", "Return")
-            time.sleep(3)
+
+            def select_icon(x, y):
+                command("xdotool", "windowactivate", "--sync", window)
+                command("xdotool", "mousemove", str(x), str(y))
+                time.sleep(0.3)
+                command("xdotool", "click", "1")
+                time.sleep(0.5)
+
+            def rename(x, y, name):
+                select_icon(x, y)
+                command("xdotool", "key", "F2")
+                time.sleep(0.6)
+                command("xdotool", "type", "--delay", "100", name)
+                time.sleep(0.5)
+                command("xdotool", "key", "Return")
+                time.sleep(3)
+
+            rename(x, y, "Orbit")
             orbit = folder / "Orbit.linstapp"
             if observer.reconcile(key) != "renamed" or render() != (
                 xml,
@@ -207,6 +226,90 @@ def content_trial(folder, data, svg, handler):
                 "managed, one control, F2, same mtime and rules, one Orbit receipt resolved to Circle",
                 flush=True,
             )
+            if count == 2:
+                from linst.applications.launcher import trash_matches
+                from linst.applications.unmanage import unmanage
+
+                trash = data / "Trash"
+                diamond = visible[1]
+                before = (folder / diamond.launcher).stat()
+                old_type = types[key]
+                if not unmanage(db, db.get(key), folder, trash, approved=True):
+                    raise RuntimeError("Fixture unmanage failed")
+                (
+                    data / "icons/hicolor/scalable/mimetypes" / f"linst-{key}.svg"
+                ).unlink()
+                xml, desktop, types = refresh()
+                if (
+                    orbit.exists()
+                    or key in types
+                    or "linst-trial.desktop" in command("gio", "mime", old_type)
+                ):
+                    raise RuntimeError("Removed registration survived")
+                time.sleep(3)
+                x, y = sample("after Circle cleanup", "Diamond")
+                rename(x, y, "Amber")
+                amber = folder / "Amber.linstapp"
+                other = diamond.install_id
+                if observer.reconcile(other) != "renamed" or render() != (
+                    xml,
+                    desktop,
+                    types,
+                ):
+                    raise RuntimeError("Survivor rename failed")
+                sample("after survivor rename", "Diamond")
+                command("gio", "trash", str(amber))
+                if observer.reconcile(other) != "requested":
+                    raise RuntimeError("Missing removal request")
+                (target,) = trash_matches(trash, amber, other)
+                time.sleep(1)
+                target.rename(amber)
+                (trash / "info" / (target.name + ".trashinfo")).unlink()
+                if (
+                    observer.reconcile(other) != "restored"
+                    or db.get(other).phase != "managed"
+                ):
+                    raise RuntimeError("Restore did not cancel removal")
+                time.sleep(3)
+                x, y = sample("after restore", "Diamond")
+                if (
+                    not os.path.samestat(before, amber.stat())
+                    or before.st_mtime_ns != amber.stat().st_mtime_ns
+                ):
+                    raise RuntimeError("Identity or timestamp changed")
+                select_icon(x, y)
+                command("xdotool", "key", "Return")
+                time.sleep(2)
+                if (home / "activation").read_text().splitlines() != [
+                    str(orbit),
+                    str(amber),
+                ] or resolve(db, folder, amber).install_id != other:
+                    raise RuntimeError("Restored launcher dispatch failed")
+                print(
+                    "Survivor PASS: Circle cleaned, Diamond renamed Amber, trashed, restored, activated once",
+                    flush=True,
+                )
+                last_type = types[other]
+                if not unmanage(db, db.get(other), folder, trash, approved=True):
+                    raise RuntimeError("Last unmanage failed")
+                (
+                    data / "icons/hicolor/scalable/mimetypes" / f"linst-{other}.svg"
+                ).unlink()
+                xml, desktop, types = refresh()
+                shared = command("gio", "mime", "application/x-linst-app")
+                if (
+                    types
+                    or db.installations()
+                    or "linst-trial.desktop" in command("gio", "mime", last_type)
+                    or "linst-trial.desktop" not in shared.splitlines()[0]
+                ):
+                    raise RuntimeError("Final registration cleanup failed")
+                time.sleep(3)
+                sample("after last cleanup", "Control")
+                print(
+                    "Last cleanup PASS: only shared handler and green control remain",
+                    flush=True,
+                )
         finally:
             manager.terminate()
             manager.wait(timeout=5)
